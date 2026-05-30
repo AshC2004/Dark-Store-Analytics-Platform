@@ -1,0 +1,131 @@
+#!/bin/bash
+SCRIPT="$0"
+[ -L "$SCRIPT" ] && SCRIPT="$(readlink "$SCRIPT")"
+PROJECT_DIR="$(cd "$(dirname "$SCRIPT")/.." && pwd)"
+cd "$PROJECT_DIR"
+
+UVICORN=""
+if [ -x "$PROJECT_DIR/venv/bin/uvicorn" ]; then
+  UVICORN="$PROJECT_DIR/venv/bin/uvicorn"
+elif [ -x "$PROJECT_DIR/.venv/bin/uvicorn" ]; then
+  UVICORN="$PROJECT_DIR/.venv/bin/uvicorn"
+else
+  UVICORN="$(which uvicorn 2>/dev/null)"
+fi
+
+stop_all() {
+  for port in 3000 8000 8001 8002 8003 8004 8005 8006 8020; do
+    pid=$(lsof -ti:"$port" 2>/dev/null)
+    if [ -n "$pid" ]; then
+      kill $pid 2>/dev/null
+      [ "$1" = "verbose" ] && echo "  Stopped port $port (PID $pid)"
+    fi
+  done
+}
+
+status_all() {
+  echo ""
+  echo "  Service              Port   Status"
+  echo "  ─────────────────────────────────────"
+  while IFS=: read -r port name; do
+    if lsof -ti:"$port" > /dev/null 2>&1; then
+      printf "  %-20s  %s   \033[32m● UP\033[0m\n" "$name" "$port"
+    else
+      printf "  %-20s  %s   \033[31m○ DOWN\033[0m\n" "$name" "$port"
+    fi
+  done <<SERVICES
+8000:API Gateway
+8001:Data Service
+8002:Forecaster
+8003:Route Optimizer
+8004:Anomaly Detector
+8005:Affinity Analyzer
+8006:Event Simulator
+8020:AI Chatbot
+3000:Dashboard
+SERVICES
+  echo ""
+}
+
+start_all() {
+  echo ""
+  echo "  ╔══════════════════════════════════════╗"
+  echo "  ║   DARKSTORE / OPS  ·  control        ║"
+  echo "  ╚══════════════════════════════════════╝"
+  echo ""
+
+  # Stop any running services
+  stop_all quiet
+
+  if [ -z "$UVICORN" ]; then
+    echo "  Error: uvicorn not found. Run 'make install' or create a venv."
+    exit 1
+  fi
+
+  # Load .env
+  [ -f "$PROJECT_DIR/.env" ] && set -a && source "$PROJECT_DIR/.env" && set +a
+  export PYTHONPATH="$PROJECT_DIR"
+
+  if [ -z "$GROQ_API_KEY" ]; then
+    echo "  \033[33mWARN: GROQ_API_KEY not set — chatbot will run in fallback mode.\033[0m"
+    echo "  Set it in $PROJECT_DIR/.env"
+    echo ""
+  fi
+
+  # Dashboard deps
+  if [ ! -d "$PROJECT_DIR/dashboard/node_modules" ]; then
+    echo "  Installing dashboard dependencies..."
+    (cd "$PROJECT_DIR/dashboard" && npm install --silent)
+  fi
+
+  mkdir -p "$PROJECT_DIR/logs"
+  echo "  Starting services..."
+
+  (cd services/data-service         && nohup $UVICORN src.main:app --port 8001 > ../../logs/data.log 2>&1 &)
+  (cd services/forecaster-service   && nohup $UVICORN src.main:app --port 8002 > ../../logs/forecaster.log 2>&1 &)
+  (cd services/route-optimizer-service && nohup $UVICORN src.main:app --port 8003 > ../../logs/route.log 2>&1 &)
+  (cd services/anomaly-detector-service && nohup $UVICORN src.main:app --port 8004 > ../../logs/anomaly.log 2>&1 &)
+  (cd services/affinity-analyzer-service && nohup $UVICORN src.main:app --port 8005 > ../../logs/affinity.log 2>&1 &)
+  (cd services/event-simulator-service && nohup $UVICORN src.main:app --port 8006 > ../../logs/simulator.log 2>&1 &)
+  (cd services/api-gateway          && nohup $UVICORN src.main:app --port 8000 > ../../logs/gateway.log 2>&1 &)
+  (cd chatbot                       && nohup $UVICORN main:app --port 8020 > ../logs/chatbot.log 2>&1 &)
+
+  echo "  Waiting for backends..."
+  sleep 6
+
+  (cd dashboard && nohup npx vite --port 3000 > ../logs/dashboard.log 2>&1 &)
+  echo "  Starting dashboard..."
+  sleep 3
+
+  UP=0
+  for port in 8001 8002 8003 8004 8005 8006 8000 8020 3000; do
+    lsof -ti:"$port" > /dev/null 2>&1 && UP=$((UP+1))
+  done
+
+  echo ""
+  echo "  $UP/9 services running"
+  echo ""
+  echo "  Dashboard    http://localhost:3000"
+  echo "  API Gateway  http://localhost:8000"
+  echo "  Logs         $PROJECT_DIR/logs/"
+  echo ""
+  open http://localhost:3000 2>/dev/null || xdg-open http://localhost:3000 2>/dev/null || echo "  Open http://localhost:3000"
+  echo "  Run 'dark-store stop' to shut down."
+  echo ""
+}
+
+case "${1:-start}" in
+  start)  start_all ;;
+  stop)   stop_all verbose; echo "  Done." ;;
+  status) status_all ;;
+  logs)   tail -f "$PROJECT_DIR/logs/"*.log ;;
+  -h|--help|help)
+    echo "Usage: dark-store [start|stop|status|logs]"
+    echo ""
+    echo "  start   Start all services + dashboard (default)"
+    echo "  stop    Stop everything"
+    echo "  status  Show which services are running"
+    echo "  logs    Tail all service logs"
+    ;;
+  *) echo "Unknown: $1. Use: dark-store [start|stop|status|logs]"; exit 1 ;;
+esac

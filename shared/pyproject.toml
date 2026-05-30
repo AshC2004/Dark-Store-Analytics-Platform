@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "darkstore-shared"
+version = "0.1.0"
+description = "Shared Pydantic models for DarkStore Analytics Platform"
+requires-python = ">=3.13"
+dependencies = ["pydantic>=2.0"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["shared*"]

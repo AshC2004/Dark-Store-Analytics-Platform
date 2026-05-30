@@ -1,0 +1,20 @@
+#!/bin/bash
+SCRIPT="$0"
+[ -L "$SCRIPT" ] && SCRIPT="$(readlink "$SCRIPT")"
+PROJECT_DIR="$(cd "$(dirname "$SCRIPT")/.." && pwd)"
+
+echo ""
+echo "  Stopping DarkStore services..."
+echo ""
+
+for port in 3000 8000 8001 8002 8003 8004 8005 8006 8020; do
+  pid=$(lsof -ti:"$port" 2>/dev/null)
+  if [ -n "$pid" ]; then
+    kill $pid 2>/dev/null
+    echo "  ✕ Stopped port $port (PID $pid)"
+  fi
+done
+
+echo ""
+echo "  All services stopped."
+echo ""

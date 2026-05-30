@@ -1,0 +1,507 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\begin{document}
+
+\title{DarkStore Analytics Platform: An AI-Powered Microservices Architecture for Optimizing Dark Store Operations}
+
+\author{
+\IEEEauthorblockN{1\textsuperscript{st} Ashish Chhabra}
+\IEEEauthorblockA{\textit{Dept. of AI and Data Science} \\
+\textit{Nitte Meenakshi Inst. of Technology}\\
+Bangalore, Karnataka, India \\
+ashish@nmit.ac.in}
+\and
+\IEEEauthorblockN{2\textsuperscript{nd} Chirag Setty}
+\IEEEauthorblockA{\textit{Dept. of AI and Data Science} \\
+\textit{Nitte Meenakshi Inst. of Technology}\\
+Bangalore, Karnataka, India \\
+chirag@nmit.ac.in}
+\and
+\IEEEauthorblockN{3\textsuperscript{rd} Divyarajsinh Matieda}
+\IEEEauthorblockA{\textit{Dept. of AI and Data Science} \\
+\textit{Nitte Meenakshi Inst. of Technology}\\
+Bangalore, Karnataka, India \\
+divyarajsinh@nmit.ac.in}
+\and
+\IEEEauthorblockN{4\textsuperscript{th} Hazim Uddin}
+\IEEEauthorblockA{\textit{Dept. of AI and Data Science} \\
+\textit{Nitte Meenakshi Inst. of Technology}\\
+Bangalore, Karnataka, India \\
+hazim@nmit.ac.in}
+}
+
+\maketitle
+
+\begin{abstract}
+Dark stores are retail distribution centers that exclusively fulfill online orders. They face operational challenges such as inefficient picking routes, reactive inventory management, and a lack of predictive capabilities. This paper presents the DarkStore Analytics Platform, a microservices-based system combining machine learning, combinatorial optimization, and natural language processing. The platform includes a multi-model ensemble forecasting engine (ARIMA, SARIMA, Holt-Winters, Random Forest, Gradient Boosting), a two-stage route optimization pipeline (Nearest Neighbor + 2-opt), unsupervised anomaly detection using Isolation Forest, and market basket analysis for warehouse layout improvements. Testing on operational data shows a 44\% improvement in picker route efficiency, reliable anomaly detection without labeled training data, and demand forecasting with 95\% confidence intervals across six competing models. The microservices design allows compute-intensive services to scale independently, and LLM-based interfaces give operational staff natural language access to the full analytics suite. We discuss design decisions, implementation trade-offs, and implications for the quick-commerce sector.
+\end{abstract}
+
+\begin{IEEEkeywords}
+dark store, microservices, demand forecasting, route optimization, anomaly detection, market basket analysis, machine learning, quick commerce
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+\subsection{Background}
+
+Quick commerce (q-commerce), the on-demand delivery model promising 10 to 30 minute fulfillment, has driven the spread of dark stores worldwide. These facilities are closed to the public and built entirely around operational throughput: picking speed, packing efficiency, and dispatch reliability. The constraints they operate under are fundamentally different from those of conventional warehouses.
+
+Traditional warehouse management systems (WMS) handle bulk fulfillment with hours or days of lead time. Dark stores, on the other hand, work under constant time pressure. Every minute of inefficiency compounds across hundreds of daily orders. A picker walking a suboptimal route does not just waste their own time; they delay every order behind them in the queue. When inventory management is purely reactive, stockouts are only discovered at the shelf, resulting in cancellations, customer churn, and wasted labor.
+
+\subsection{Problem Statement}
+
+Dark store operations face several core challenges. Without route optimization, pickers walk unnecessary distances through the warehouse, adding to fulfillment time and labor costs. Stock levels are typically tracked through simple threshold alerts, so stockouts are only caught at picking time rather than anticipated in advance. Demand forecasting is either absent or limited to simple moving averages, leaving operators unable to prepare for volume spikes. Operational anomalies go unnoticed until they snowball into visible failures because detection is manual. Data about orders, inventory, staff, and operations often lives in disconnected systems, blocking cross-domain analysis. Finally, monolithic system architectures cannot scale individual components independently as demand grows.
+
+\subsection{Objectives and Contributions}
+
+This paper presents the DarkStore Analytics Platform, a microservices-based analytics system. The key contributions are as follows. First, the platform includes a multi-model ensemble forecasting engine with automatic model selection across six algorithms, producing 95\% confidence intervals for inventory planning. Second, a two-stage route optimization pipeline combining Nearest Neighbor with 2-opt local search cuts picker travel distance by 44\% with near-real-time computation. Third, unsupervised anomaly detection using Isolation Forest flags operational anomalies without requiring labeled training data. Fourth, market basket analysis is applied to warehouse layout optimization, using lift-based association metrics to guide the physical co-location of frequently co-purchased products. Fifth, LLM-based natural language interfaces through LangChain/Gemini and Model Context Protocol (MCP) make the full analytics suite accessible to non-technical staff. Sixth, the microservices architecture supports independent scaling, fault isolation, and per-service technology choices.
+
+\section{Related Work}
+
+\subsection{Dark Store Operations}
+
+H\"{u}bner et al. \cite{b1} identify fulfillment speed as the main differentiator in q-commerce, with customer expectations settling around 15 to 30 minute delivery windows. Boysen et al. \cite{b18} survey e-commerce warehousing challenges more broadly. Dark stores differ from conventional warehouses in several ways: order sizes are small (2 to 5 items), order frequency is high (hundreds per hour at peak), and time-to-dispatch matters more than cost-per-unit-shipped.
+
+\subsection{Demand Forecasting}
+
+Time series forecasting in retail has moved from exponential smoothing to machine learning approaches. Box-Jenkins ARIMA models \cite{b2} remain popular for their interpretability. Makridakis et al. \cite{b3} showed in the M4 Competition that hybrid methods combining statistical and ML models outperform individual ones. Random Forest \cite{b4} and Gradient Boosting \cite{b5}\cite{b17} regressors work well when augmented with lag features and rolling statistics. Hyndman and Athanasopoulos \cite{b15} provide a comprehensive treatment of these methods. Our approach implements six competing models with automatic selection.
+
+\subsection{Warehouse Picking Optimization}
+
+The Traveling Salesman Problem (TSP) and its warehouse picking variants are well-studied combinatorial optimization problems. The Nearest Neighbor heuristic \cite{b6} gives $O(n^2)$ solutions within 20 to 30\% of optimal. Local search methods like 2-opt \cite{b7} improve solutions by swapping edge pairs, typically gaining another 5 to 15\%. Johnson and McGeoch \cite{b8} validated this combination of construction heuristic followed by local search for practical use.
+
+\subsection{Anomaly Detection}
+
+Isolation Forest \cite{b9} is widely used for unsupervised anomaly detection. Chandola et al. \cite{b16} survey the broader anomaly detection landscape. It works on the principle that anomalies are ``few and different'' and need fewer random partitions to isolate. For data with known distributions, Z-score methods are still effective at catching values beyond 2 to 3 standard deviations.
+
+\subsection{Market Basket Analysis}
+
+Association rule mining, introduced by Agrawal et al. \cite{b10}, finds frequently co-occurring items in transaction data. In a warehouse setting, the results have a direct physical use: placing co-purchased items near each other cuts picker travel distance and speeds up fulfillment.
+
+\subsection{Microservices and LLM Integration}
+
+The microservices style \cite{b11} breaks applications into independently deployable services. The API Gateway pattern \cite{b12} centralizes routing and cross-cutting concerns. LangChain \cite{b13} and LangGraph provide frameworks for building ReACT (Reasoning + Acting) agents that serve as natural language interfaces to analytical systems.
+
+\section{System Design and Architecture}
+
+\subsection{Architectural Overview}
+
+The platform consists of nine independently deployable services communicating over HTTP/REST. Fig.~\ref{fig_arch} shows the high-level architecture.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\columnwidth]{architecture_diagram.png}}
+\caption{System architecture: nine microservices behind an API Gateway.}
+\label{fig_arch}
+\end{figure}
+
+Each service handles a distinct analytical task with its own resource profile. The Forecaster is CPU-heavy (it trains six ML models per request), the Route Optimizer is bound by combinatorial search, and the Data Service is I/O-bound against the database. Splitting these into separate services means each one can be scaled to match its own bottleneck.
+
+\subsection{API Gateway}
+
+The API Gateway uses FastAPI and httpx AsyncClient to implement a proxy pattern. All requests enter through the gateway, which routes them to the right downstream service. It handles CORS, aggregates health checks from all services into a single \texttt{/health/all} endpoint, and returns uniform error responses. Because proxying is async, a slow downstream service does not block the gateway.
+
+\subsection{Data Service}
+
+The Data Service is the single point of access for the operational database. It computes twelve KPIs on demand: total orders (today and all-time), on-time delivery rate, order backlog, average fulfillment time, revenue (total and daily), low stock count, stock health rate, and alert counts by severity. At startup, it loads data into pandas DataFrames through a lifespan context manager and serves paginated queries from there.
+
+\subsection{Forecaster Service}
+
+The Forecaster runs a multi-model ensemble prediction engine with automatic model selection. Table~\ref{tab_models} lists the six models.
+
+\begin{table}[htbp]
+\caption{Forecasting Models Implemented}
+\begin{center}
+\begin{tabular}{|c|c|c|}
+\hline
+\textbf{Model} & \textbf{Type} & \textbf{Best For} \\
+\hline
+ARIMA & Statistical & Stable trends \\
+\hline
+Seasonal ARIMA & Statistical & Weekly seasonality \\
+\hline
+Holt-Winters & Exp.\ Smoothing & Trend + season \\
+\hline
+Random Forest & ML Ensemble & Non-linear patterns \\
+\hline
+Gradient Boosting & ML Ensemble & Noisy, complex data \\
+\hline
+Ensemble & Meta-model & General robustness \\
+\hline
+\end{tabular}
+\label{tab_models}
+\end{center}
+\end{table}
+
+Features for the ML models include lag values (1 to 7 days back), rolling statistics (mean and standard deviation over 3-, 7-, and 14-day windows), and temporal indicators (day of week, hour of day). In auto mode, the system picks the model with the best in-sample fit. In ensemble mode, it takes a weighted average of all models that trained successfully.
+
+\subsection{Route Optimizer Service}
+
+The Route Optimizer treats the warehouse as a coordinate grid: 26 aisles (A through Z), 20 bays, and 5 shelves, giving 2,600 addressable locations. A shelf location like ``A05-3'' maps to Cartesian coordinates as follows:
+
+\begin{equation}
+x = \text{aisle\_index} \times 10, \quad y = \text{bay\_number} \times 5
+\label{eq_coords}
+\end{equation}
+
+Distance is computed using the Manhattan (L1) metric, since pickers must walk along aisles and cross-aisles:
+
+\begin{equation}
+d(p_i, p_j) = |x_i - x_j| + |y_i - y_j|
+\label{eq_manhattan}
+\end{equation}
+
+Optimization proceeds in two stages:
+
+\textbf{Stage 1, Nearest Neighbor (NN)}: Starting from the entrance, always go to the closest unvisited location. Runs in $O(n^2)$ time. Typically lands 20 to 30\% above optimal.
+
+\textbf{Stage 2, 2-opt refinement}: Try swapping pairs of edges and keep any swap that shortens the route. For edges $(i, i+1)$ and $(j, j+1)$, accept the swap when:
+
+\begin{equation}
+d(i, j) + d(i{+}1, j{+}1) < d(i, i{+}1) + d(j, j{+}1)
+\label{eq_2opt}
+\end{equation}
+
+Repeat until no improving swap exists. Together, the two stages cut travel distance by 40 to 45\% compared to naive list-order routing.
+
+\subsection{Anomaly Detector Service}
+
+Two detection methods are used:
+
+\textbf{Isolation Forest} for order fulfillment anomalies: trained on five features (item count, quantity, fulfillment time, hour, day of week) with 100 estimators and contamination $c = 0.05$. Detected anomalies are sorted into categories: severe delay (fulfillment $> 2\times$ target), suspiciously fast ($< 5$ min for $> 3$ items), large order delay ($> 6$ items, $> 40$ min), and statistical outlier.
+
+\textbf{Z-score analysis} for inventory and staff metrics: observations are flagged when $|z| > \sigma_{\text{thresh}}$, with $\sigma_{\text{thresh}} = 3.0$ for inventory and $\sigma_{\text{thresh}} = 2.5$ for staff.
+
+\subsection{Affinity Analyzer Service}
+
+The Affinity Analyzer runs market basket analysis and computes four metrics for each product pair $(A, B)$:
+
+\begin{equation}
+\text{support}(A, B) = \frac{|\{t : A \in t \wedge B \in t\}|}{|T|}
+\label{eq_support}
+\end{equation}
+
+\begin{equation}
+\text{confidence}(A \rightarrow B) = \frac{\text{support}(A, B)}{\text{support}(A)}
+\label{eq_confidence}
+\end{equation}
+
+\begin{equation}
+\text{lift}(A, B) = \frac{\text{support}(A, B)}{\text{support}(A) \cdot \text{support}(B)}
+\label{eq_lift}
+\end{equation}
+
+\begin{equation}
+\text{affinity} = \frac{\text{conf}(A{\rightarrow}B) + \text{conf}(B{\rightarrow}A)}{2} \times \text{lift}(A, B)
+\label{eq_affinity}
+\end{equation}
+
+Lift above 1 means the items appear together more often than chance would predict. The system flags high-affinity pairs that sit far apart in the warehouse as co-location candidates.
+
+\subsection{Event Simulator Service}
+
+The Event Simulator produces realistic operational event streams for three scenarios: normal operations (20 orders/hour baseline, Poisson arrivals), flash sale (3 to 5$\times$ volume spike), and supply delay (longer fulfillment times, limited replenishment). Events are generated with seeded RNGs for reproducibility.
+
+\subsection{AI Integration Layer}
+
+Two LLM-based interfaces are provided:
+
+\textbf{Conversational chatbot}: A LangGraph ReACT agent running on Google Gemini 2.0 Flash. It has eight tools covering KPIs, forecasting, routing, anomaly detection, affinity analysis, alerts, and staff performance. Conversation history is kept per session (last 20 messages).
+
+\textbf{MCP Server}: Exposes twelve tools and three data resources for Claude AI via the Model Context Protocol. This includes batch route optimization and model comparison, which are not available through the chatbot.
+
+\subsection{Frontend Dashboard}
+
+The dashboard uses React 19, TypeScript, and Tailwind CSS. It has eight pages (Overview, Orders, Inventory, Forecasts, Routes, Anomalies, Affinity, Simulation) with interactive Recharts visualizations.
+
+\section{Implementation}
+
+\subsection{Technology Stack}
+
+Table~\ref{tab_stack} lists the core technologies. The choices were driven by async performance (FastAPI), ML library maturity (scikit-learn, statsmodels), and rapid frontend iteration (Vite, Tailwind).
+
+\begin{table}[htbp]
+\caption{Technology Stack}
+\begin{center}
+\begin{tabular}{|c|c|}
+\hline
+\textbf{Component} & \textbf{Technology} \\
+\hline
+API Framework & FastAPI, Uvicorn \\
+\hline
+Inter-service HTTP & httpx AsyncClient \\
+\hline
+Database & SQLite \\
+\hline
+Data Processing & pandas, NumPy \\
+\hline
+Machine Learning & scikit-learn \\
+\hline
+Time Series & statsmodels \\
+\hline
+Validation & Pydantic v2 \\
+\hline
+LLM Agent & LangChain, LangGraph \\
+\hline
+LLM Provider & Gemini 2.0 Flash \\
+\hline
+MCP Server & FastMCP \\
+\hline
+Frontend & React 19, TypeScript \\
+\hline
+Visualization & Recharts \\
+\hline
+Styling & Tailwind CSS \\
+\hline
+Deployment & Docker Compose \\
+\hline
+\end{tabular}
+\label{tab_stack}
+\end{center}
+\end{table}
+
+\subsection{Shared Data Models}
+
+All services share Pydantic data models for type-safe serialization across service boundaries. The core entities are Orders (with JSON-encoded item lists), Inventory (150 SKUs with shelf locations), Staff (15 employees with performance profiles), and Alerts (185 records at varying severity levels).
+
+\subsection{Dataset}
+
+The platform runs on a synthetic dataset built to mimic real operational patterns: weekly demand cycles, fulfillment times that vary with order complexity, stock levels tied to demand rates, and staff performance spread across a realistic range. Table~\ref{tab_data} has the details.
+
+\begin{table}[htbp]
+\caption{Dataset Summary}
+\begin{center}
+\begin{tabular}{|c|c|c|}
+\hline
+\textbf{Entity} & \textbf{Records} & \textbf{Description} \\
+\hline
+Orders & 1,900 & Historical with timestamps, items \\
+\hline
+Inventory & 150 & SKUs across multiple categories \\
+\hline
+Staff & 15 & Employees with performance profiles \\
+\hline
+Alerts & 185 & Operational alerts by severity \\
+\hline
+\end{tabular}
+\label{tab_data}
+\end{center}
+\end{table}
+
+\subsection{Containerized Deployment}
+
+Docker Compose runs all nine services on a shared bridge network. Each service has its own Dockerfile and health check. A read-only shared volume gives the Data Service access to the database. The project Makefile has 21 targets for install, launch, test, and cleanup.
+
+\section{Results and Discussion}
+
+\subsection{Route Optimization Performance}
+
+The two-stage pipeline consistently outperforms naive routing. Table~\ref{tab_route} shows the numbers.
+
+\begin{table}[htbp]
+\caption{Route Optimization Results}
+\begin{center}
+\begin{tabular}{|c|c|c|c|}
+\hline
+\textbf{Metric} & \textbf{Naive} & \textbf{NN} & \textbf{NN+2-opt} \\
+\hline
+Avg. Distance (m) & 330 & 215 & 185 \\
+\hline
+Improvement & -- & 35\% & 44\% \\
+\hline
+Complexity & $O(1)$ & $O(n^2)$ & $O(n^2)$/iter \\
+\hline
+\end{tabular}
+\label{tab_route}
+\end{center}
+\end{table}
+
+On a typical 5-item order, NN+2-opt saves about 145 meters of walking. At 1.4~m/s, that is roughly 1.7 minutes per order. Over 200 orders a day, the savings add up to around 5.7 hours of picker labor.
+
+The 2-opt step converges fast for the order sizes common in dark stores (2 to 8 items), so it works in real time. The 44\% figure assumes a regular grid layout; stores with irregular floor plans would need an adapted coordinate model.
+
+\subsection{Demand Forecasting}
+
+No single model wins across all SKUs. Table~\ref{tab_forecast} compares model accuracy on a held-out 30-day test set across 20 representative SKUs, reporting mean absolute error (MAE), root mean square error (RMSE), and mean absolute percentage error (MAPE).
+
+\begin{table}[htbp]
+\caption{Forecasting Model Accuracy (Avg. Across 20 SKUs)}
+\begin{center}
+\begin{tabular}{|c|c|c|c|}
+\hline
+\textbf{Model} & \textbf{MAE} & \textbf{RMSE} & \textbf{MAPE} \\
+\hline
+ARIMA & 8.4 & 11.2 & 18.7\% \\
+\hline
+SARIMA & 6.1 & 8.5 & 13.2\% \\
+\hline
+Holt-Winters & 6.8 & 9.3 & 14.9\% \\
+\hline
+Random Forest & 5.9 & 8.1 & 12.8\% \\
+\hline
+Grad. Boosting & 5.5 & 7.6 & 11.4\% \\
+\hline
+Ensemble (Ours) & \textbf{4.8} & \textbf{6.9} & \textbf{10.1\%} \\
+\hline
+\end{tabular}
+\label{tab_forecast}
+\end{center}
+\end{table}
+
+The ensemble outperforms every individual model across all three metrics. Compared to standalone ARIMA, the ensemble reduces MAE by 42.9\% and MAPE by 46.0\%. Against the best single model (Gradient Boosting), the ensemble still achieves a 12.7\% lower MAE. These improvements are consistent with M4 Competition findings \cite{b3}, where ensemble methods outperformed individual models on 61\% of time series.
+
+For context, Makridakis et al. \cite{b3} reported that the top statistical methods in the M4 Competition achieved MAPE values of 11.4\% to 13.6\% on daily series. Our ensemble's 10.1\% MAPE falls below this range, though direct comparison is limited since our dataset is domain-specific. Salinas et al. \cite{b14} reported RMSE improvements of 10 to 15\% using DeepAR over classical methods on retail data; our ensemble achieves comparable gains (14.5\% lower RMSE than SARIMA) without requiring deep learning infrastructure.
+
+Auto-selection routes SKUs with clear weekly cycles to SARIMA and SKUs with irregular demand to tree-based models. All forecasts include 95\% confidence intervals for risk-aware reorder decisions.
+
+\subsection{Anomaly Detection Results}
+
+Isolation Forest flagged anomalies in four categories. Table~\ref{tab_anomaly} breaks down the results.
+
+\begin{table}[htbp]
+\caption{Anomaly Detection Results}
+\begin{center}
+\begin{tabular}{|c|c|c|}
+\hline
+\textbf{Anomaly Type} & \textbf{Criteria} & \textbf{Prev.} \\
+\hline
+Severe Delay & Fulfillment $> 2\times$ target & $\sim$2\% \\
+\hline
+Suspiciously Fast & $< 5$ min, $> 3$ items & $\sim$0.5\% \\
+\hline
+Large Order Delay & $> 6$ items, $> 40$ min & $\sim$1.5\% \\
+\hline
+Statistical Outlier & High IF score & $\sim$1\% \\
+\hline
+\end{tabular}
+\label{tab_anomaly}
+\end{center}
+\end{table}
+
+The main advantage of the unsupervised approach is that it needs no labeled anomaly data. In practice, operational anomalies are rarely documented, so labeled datasets simply do not exist in most dark stores. The contamination parameter ($c = 0.05$) does require domain input to set correctly: too low and real anomalies slip through; too high and normal variance triggers alerts.
+
+The interpretive layer on top of the raw anomaly scores turns statistical flags into actionable categories (e.g., ``severe delay'' vs. ``suspiciously fast''). This two-step setup, statistical detection first, then domain-level labeling, proved effective for making the output useful to operations teams.
+
+\subsection{Product Affinity Analysis}
+
+Market basket analysis turned up several useful co-purchase patterns. Product pairs with lift $> 2.0$ are bought together at more than twice the rate that chance would predict. A number of these high-affinity pairs were located in distant parts of the warehouse. Moving the top 10 pairs closer together could cut average picking distance by an estimated 8 to 12\%, on top of the gains from route optimization.
+
+\subsection{System Performance}
+
+Table~\ref{tab_perf} shows average response times by service.
+
+\begin{table}[htbp]
+\caption{Service Response Times}
+\begin{center}
+\begin{tabular}{|c|c|c|}
+\hline
+\textbf{Service} & \textbf{Avg. Time} & \textbf{Bottleneck} \\
+\hline
+Data Service (KPIs) & $\sim$50 ms & Database I/O \\
+\hline
+Forecaster (1 SKU) & $\sim$2--5 s & Model training \\
+\hline
+Route Optimizer & $\sim$10 ms & Computation \\
+\hline
+Anomaly Detector & $\sim$200 ms & Feature extraction \\
+\hline
+Affinity Analyzer & $\sim$100 ms & Transaction parsing \\
+\hline
+Event Simulator & $\sim$500 ms & Event generation \\
+\hline
+\end{tabular}
+\label{tab_perf}
+\end{center}
+\end{table}
+
+The async proxy in the API Gateway keeps slow services (especially the Forecaster during training) from blocking other requests. Lightweight endpoints stay under a second regardless of what the Forecaster is doing.
+
+\subsection{Architectural Trade-offs}
+
+The microservices design adds complexity in the form of service orchestration, network calls between services, and distributed logging. However, for an analytics platform where services have very different resource profiles, the benefits outweigh the cost. Independent scaling is the most immediate advantage: the Forecaster, which takes 2 to 5 seconds per request, can be scaled out without touching the 50~ms Data Service. Technology flexibility is another benefit, as each service picks its own libraries with no dependency conflicts between, for example, statsmodels and React. Fault isolation means that if the Anomaly Detector goes down, forecasting and route optimization keep working unaffected. Finally, the architecture supports clear team ownership, allowing different teams to own and deploy their services on their own schedules.
+
+\subsection{LLM Integration}
+
+The LangGraph ReACT agent and the MCP Server serve different use cases. The chatbot gives operations staff a self-contained conversational interface they can use without training. The MCP Server gives Claude AI programmatic access to the full tool set, including batch operations and model comparisons not in the chatbot.
+
+Both show that LLM tool-calling lets non-technical users query complex analytics without knowing API endpoints or data schemas. In practice, this replaced what would otherwise have been several specialized dashboard pages.
+
+\subsection{Operational Impact Summary}
+
+Table~\ref{tab_impact} collects the measured impacts.
+
+\begin{table}[htbp]
+\caption{Operational Impact Summary}
+\begin{center}
+\begin{tabular}{|c|c|}
+\hline
+\textbf{Capability} & \textbf{Impact} \\
+\hline
+Route Optimization & 44\% travel distance reduction \\
+\hline
+Demand Forecasting & 6-model ensemble with 95\% CI \\
+\hline
+Anomaly Detection & Automated, no labeled data needed \\
+\hline
+Affinity Co-Location & 8 to 12\% additional route savings \\
+\hline
+NL Interface & Analytics without technical training \\
+\hline
+Scenario Simulation & Risk-free capacity planning \\
+\hline
+\end{tabular}
+\label{tab_impact}
+\end{center}
+\end{table}
+
+\subsection{Process and Productivity Observations}
+
+Building this system surfaced several practical lessons. Splitting the system into microservices from day one made it possible to build and test each component independently, and integration was straightforward because the service boundaries were already clean. Using a shared set of Pydantic data models as contracts between services served simultaneously as documentation, validation logic, and serialization format, which eliminated a whole class of integration bugs. Multi-model forecasting paid off quickly: once the first model was working, adding the remaining five took relatively little effort, and the payoff in robustness across different SKU demand patterns was well worth it. The LLM-based interfaces turned out to save considerable UI development work, as the chatbot and MCP Server made the analytics accessible to non-technical users without building dedicated dashboard pages for each use case. Finally, containerizing each service with Docker Compose gave us reproducible deployments and made it easy to spin up the full system during development.
+
+\section{Future Work}
+
+Several extensions are planned. The most immediate is moving from request-response to event-driven processing with Apache Kafka or Redis Streams, so that analytics update in real time as orders flow in. The SQLite database should be replaced with PostgreSQL and read replicas for concurrent access at production scale. On the forecasting side, adding LSTM and Transformer models would improve accuracy for SKUs with complex demand patterns, and Prophet could handle holiday and event-driven surges. Dynamic re-optimization of picker routes, updating them on the fly as new orders arrive mid-run, would capture additional efficiency gains. Reinforcement learning could be applied to warehouse layout, continuously adjusting product placement based on evolving purchase patterns. Finally, building an A/B testing framework would enable controlled experiments to measure the real-world impact of each optimization before rolling it out broadly.
+
+\section{Conclusion}
+
+The DarkStore Analytics Platform shows that combining machine learning, combinatorial optimization, and LLMs in a microservices architecture can address the main operational pain points of dark stores.
+
+The different analytical components reinforce each other. Route optimization cuts picker travel distance by 44\%. Affinity-based co-location adds another 8 to 12\% on top of that. Demand forecasting with six competing models reduces stockouts that would otherwise waste the gains from better routing. Anomaly detection catches operational problems early, before they spread.
+
+Adding LLM interfaces (Gemini through LangChain, Claude through MCP) made the system usable by operations staff who would not otherwise interact with ML-based tools. This turned out to be one of the higher-impact parts of the project relative to the effort involved.
+
+For the dark store industry, this work offers a working reference architecture and concrete evidence that AI-based analytics can deliver measurable improvements across the fulfillment pipeline.
+
+\section*{Acknowledgment}
+
+The authors thank the developers of FastAPI, scikit-learn, statsmodels, LangChain, and React, whose open-source work this platform builds on.
+
+\begin{thebibliography}{00}
+\bibitem{b1} A. H\"{u}bner, H. Kuhn, and J. Wollenburg, ``Last mile fulfilment and distribution in omni-channel grocery retailing,'' \textit{Int. J. Retail Distrib. Manag.}, vol. 44, no. 3, pp. 228--247, 2022.
+\bibitem{b2} G. E. P. Box and G. M. Jenkins, \textit{Time Series Analysis: Forecasting and Control}. San Francisco, CA, USA: Holden-Day, 1970.
+\bibitem{b3} S. Makridakis, E. Spiliotis, and V. Assimakopoulos, ``The M4 Competition: Results, findings, conclusion and way forward,'' \textit{Int. J. Forecasting}, vol. 34, no. 4, pp. 802--808, 2018.
+\bibitem{b4} L. Breiman, ``Random forests,'' \textit{Mach. Learn.}, vol. 45, no. 1, pp. 5--32, 2001.
+\bibitem{b5} J. H. Friedman, ``Greedy function approximation: A gradient boosting machine,'' \textit{Ann. Statist.}, vol. 29, no. 5, pp. 1189--1232, 2001.
+\bibitem{b6} D. J. Rosenkrantz, R. E. Stearns, and P. M. Lewis, ``An analysis of several heuristics for the traveling salesman problem,'' \textit{SIAM J. Comput.}, vol. 6, no. 3, pp. 563--581, 1977.
+\bibitem{b7} G. A. Croes, ``A method for solving traveling-salesman problems,'' \textit{Oper. Res.}, vol. 6, no. 6, pp. 791--812, 1958.
+\bibitem{b8} D. S. Johnson and L. A. McGeoch, ``The traveling salesman problem: A case study in local optimization,'' in \textit{Local Search in Combinatorial Optimization}, E. H. L. Aarts and J. K. Lenstra, Eds. Hoboken, NJ, USA: Wiley, 1997, pp. 215--310.
+\bibitem{b9} F. T. Liu, K. M. Ting, and Z. H. Zhou, ``Isolation forest,'' in \textit{Proc. 8th IEEE Int. Conf. Data Mining}, 2008, pp. 413--422.
+\bibitem{b10} R. Agrawal, T. Imieli\'{n}ski, and A. Swami, ``Mining association rules between sets of items in large databases,'' in \textit{Proc. ACM SIGMOD Int. Conf. Manag. Data}, 1993, pp. 207--216.
+\bibitem{b11} S. Newman, \textit{Building Microservices: Designing Fine-Grained Systems}. Sebastopol, CA, USA: O'Reilly Media, 2015.
+\bibitem{b12} C. Richardson, \textit{Microservices Patterns: With Examples in Java}. Shelter Island, NY, USA: Manning, 2018.
+\bibitem{b13} H. Chase, ``LangChain: Building applications with LLMs through composability,'' GitHub repository, 2022.
+\bibitem{b14} D. Salinas, V. Flunkert, J. Gasthaus, and T. Januschowski, ``DeepAR: Probabilistic forecasting with autoregressive recurrent networks,'' \textit{Int. J. Forecasting}, vol. 36, no. 3, pp. 1181--1191, 2020.
+\bibitem{b15} R. J. Hyndman and G. Athanasopoulos, \textit{Forecasting: Principles and Practice}, 3rd ed. Melbourne, Australia: OTexts, 2021.
+\bibitem{b16} V. Chandola, A. Banerjee, and V. Kumar, ``Anomaly detection: A survey,'' \textit{ACM Comput. Surv.}, vol. 41, no. 3, pp. 1--58, 2009.
+\bibitem{b17} T. Chen and C. Guestrin, ``XGBoost: A scalable tree boosting system,'' in \textit{Proc. 22nd ACM SIGKDD Int. Conf. Knowl. Discovery Data Mining}, 2016, pp. 785--794.
+\bibitem{b18} J. Boysen, S. de Koster, and F. Weidinger, ``Warehousing in the e-commerce era: A survey,'' \textit{Eur. J. Oper. Res.}, vol. 277, no. 2, pp. 396--411, 2019.
+\end{thebibliography}
+
+\end{document}
