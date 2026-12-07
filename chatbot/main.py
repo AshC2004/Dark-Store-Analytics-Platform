@@ -18,16 +18,16 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 
 app = FastAPI(
     title="DarkStore AI Chatbot",
-    description="LangChain-powered chatbot for darkstore analytics (Gemini)",
+    description="LangChain-powered chatbot for darkstore analytics (Groq llama-3.3-70b-versatile)",
     version="1.0.0"
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[os.getenv("DASHBOARD_ORIGIN", "http://localhost:3000")],
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type"],
 )
 
 

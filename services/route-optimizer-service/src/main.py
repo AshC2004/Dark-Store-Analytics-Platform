@@ -1,5 +1,5 @@
 """FastAPI application for route-optimizer-service."""
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 
 from .optimizer import get_optimizer
 from shared.models.route import (
@@ -10,10 +10,13 @@ from shared.models.route import (
 )
 
 
+from shared.internal_auth import verify_internal_key
+
 app = FastAPI(
     title="DarkStore Route Optimizer Service",
     description="Route optimization service for warehouse picking operations",
-    version="1.0.0"
+    version="1.0.0",
+    dependencies=[Depends(verify_internal_key)]
 )
 
 

@@ -1,0 +1,35 @@
+{
+  "top_pairs": [
+    {
+      "a": "Farm Fresh Fresh Potatoes",
+      "b": "Parle Monaco Biscuits",
+      "lift": 8.13,
+      "co": 5
+    },
+    {
+      "a": "Nature's Best Fresh Cauliflower",
+      "b": "Bikano Bhujia",
+      "lift": 5.57,
+      "co": 5
+    },
+    {
+      "a": "Amul Cheese Slices",
+      "b": "Coca-Cola Limca 500ml",
+      "lift": 3.78,
+      "co": 9
+    },
+    {
+      "a": "Fresho Fresh Cucumber",
+      "b": "Mother Dairy Dahi",
+      "lift": 4.07,
+      "co": 7
+    },
+    {
+      "a": "Farm Fresh Fresh Onions",
+      "b": "Mother Dairy Ice Cream Mango",
+      "lift": 4.0,
+      "co": 5
+    }
+  ],
+  "recs": 10
+}

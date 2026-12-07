@@ -1,0 +1,26 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install service deps
+        run: |
+          pip install pytest pytest-asyncio pytest-cov httpx
+          for svc in data-service api-gateway forecaster-service route-optimizer-service anomaly-detector-service affinity-analyzer-service event-simulator-service; do
+            pip install -r services/$svc/requirements.txt
+          done
+      - name: Unit + integration tests
+        run: python -m pytest tests/unit tests/integration -q
+      - name: Benchmarks
+        run: python benchmarks/run_benchmarks.py --skus 4 --routes 60 --requests 40

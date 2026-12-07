@@ -34,7 +34,7 @@ The DarkStore Analytics Platform provides:
 - **Anomaly Detection**: Identify unusual patterns in orders, inventory, and staff performance
 - **Product Affinity Analysis**: Discover frequently co-purchased items for better warehouse layout
 - **Event Simulation**: Simulate scenarios like flash sales or supply delays
-- **AI Chatbot**: Natural language interface powered by Google Gemini
+- **AI Chatbot**: Natural language interface powered by Groq llama-3.3-70b-versatile
 - **MCP Server**: Integration with Claude AI for advanced analytics
 
 ### Key Metrics Tracked
@@ -62,7 +62,7 @@ The DarkStore Analytics Platform provides:
                     ▼               ▼               ▼
             ┌───────────┐   ┌───────────┐   ┌───────────┐
             │    API    │   │  Chatbot  │   │    MCP    │
-            │  Gateway  │   │  (Gemini) │   │  Server   │
+            │  Gateway  │   │  (Groq LLM) │   │  Server   │
             │  :8000    │   │  :8020    │   │  :8010    │
             └─────┬─────┘   └─────┬─────┘   └─────┬─────┘
                   │               │               │
@@ -100,7 +100,7 @@ The DarkStore Analytics Platform provides:
 | **Database** | SQLite (development) |
 | **Data Processing** | Pandas, NumPy |
 | **ML/Forecasting** | scikit-learn, statsmodels |
-| **Chatbot** | LangChain + LangGraph + Google Gemini 2.0 Flash |
+| **Chatbot** | LangChain + LangGraph + Groq llama-3.3-70b-versatile |
 | **MCP Server** | FastMCP |
 | **HTTP Client** | httpx (async) |
 | **Validation** | Pydantic |
@@ -160,7 +160,7 @@ FastMCP server with 12 tools for Claude AI integration.
 
 ### Prerequisites
 - Python 3.11+
-- Google API Key (for Gemini chatbot)
+- Groq API Key (for chatbot)
 
 ### Installation
 
@@ -204,8 +204,8 @@ cd services/event-simulator-service && uvicorn src.main:app --port 8006 --reload
 # Terminal 7 - API Gateway
 cd services/api-gateway && uvicorn src.main:app --port 8000 --reload
 
-# Terminal 8 - Chatbot (requires GOOGLE_API_KEY)
-GOOGLE_API_KEY=your-key-here cd chatbot && uvicorn main:app --port 8020 --reload
+# Terminal 8 - Chatbot (requires GROQ_API_KEY)
+GROQ_API_KEY=your-key-here cd chatbot && uvicorn main:app --port 8020 --reload
 ```
 
 ### Using Docker
@@ -247,7 +247,7 @@ Expected output:
 ```json
 {
   "total_orders_today": 146,
-  "total_orders_all": 1000,
+  "total_orders_all": 1900,
   "on_time_rate": 69.5,
   "backlog": 204,
   "avg_fulfillment_minutes": 17.7,
@@ -560,7 +560,7 @@ darkstore-analytics-platform/
 | Metric | Value |
 |--------|-------|
 | Total SKUs | 150 |
-| Total Orders | 1,000 |
+| Total Orders | 1,900 |
 | Average Fulfillment Time | 17.7 minutes |
 | On-Time Rate | 69.5% |
 | Low Stock Items | 20 |
@@ -587,8 +587,8 @@ ls -la data/dark_store.db
 
 ### Chatbot Not Responding
 ```bash
-# Verify GOOGLE_API_KEY is set
-echo $GOOGLE_API_KEY
+# Verify GROQ_API_KEY is set
+echo $GROQ_API_KEY
 
 # Check chatbot health
 curl http://localhost:8020/health

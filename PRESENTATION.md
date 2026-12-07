@@ -329,8 +329,8 @@ ENTRANCE                        ENTRANCE
     ↓                               ↓
 PACKING                         PACKING
 
-Distance: 330m                  Distance: 185m
-                                Improvement: 44%
+Distance: 330m                  Distance: 185m        (illustrative example)
+                                Measured mean: 44.5% over 200 routes
 ```
 
 ---
@@ -488,7 +488,7 @@ Allows users to query the system using everyday language instead of technical in
 ### Powered By
 - **LangChain** — AI application framework
 - **LangGraph** — Agent orchestration
-- **Google Gemini 2.0 Flash** — Large Language Model
+- **Groq llama-3.3-70b-versatile** — Large Language Model
 
 ---
 
@@ -606,7 +606,7 @@ Enables Claude AI to directly access and analyze dark store data
 | **Machine Learning** | scikit-learn |
 | **Statistical Models** | statsmodels |
 | **AI Chatbot** | LangChain, LangGraph |
-| **LLM** | Google Gemini 2.0 Flash |
+| **LLM** | Groq llama-3.3-70b-versatile |
 | **MCP Server** | FastMCP |
 | **Data Validation** | Pydantic |
 | **HTTP Client** | httpx |
@@ -912,7 +912,7 @@ A comprehensive solution transforming dark store operations through:
 ## Platform Components
 
 - 7 Backend Microservices
-- 1 AI Chatbot (Gemini)
+- 1 AI Chatbot (Groq LLM)
 - 1 MCP Server (Claude Integration)
 - 12 MCP Tools
 - 8 Chatbot Tools

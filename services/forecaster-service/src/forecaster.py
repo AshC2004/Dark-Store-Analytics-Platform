@@ -160,8 +160,8 @@ class MLModel(ForecastModel):
                 abs_idx % 7,
                 y[i-1] if i > 0 else y[0],
                 y[i-7] if i >= 7 else y[0],
-                np.mean(y[max(0, i-7):i+1]),
-                np.std(y[max(0, i-7):i+1]) if i > 0 else 0,
+                np.mean(y[max(0, i-7):i]) if i > 0 else y[0],
+                np.std(y[max(0, i-7):i]) if i > 1 else 0,
             ]
             features.append(feat)
 

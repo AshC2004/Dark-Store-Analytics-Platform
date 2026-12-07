@@ -1,5 +1,5 @@
 """FastAPI application for forecaster-service."""
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from contextlib import asynccontextmanager
 
 from .forecaster import get_forecaster
@@ -12,11 +12,14 @@ async def lifespan(app: FastAPI):
     yield
 
 
+from shared.internal_auth import verify_internal_key
+
 app = FastAPI(
     title="DarkStore Forecaster Service",
     description="Demand forecasting service with multi-model support",
     version="1.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
+    dependencies=[Depends(verify_internal_key)]
 )
 
 
