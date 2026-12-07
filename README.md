@@ -21,7 +21,7 @@ A **dark store** is a retail distribution center that exclusively fulfills onlin
 - **Anomaly detection** — unusual patterns in orders, inventory, and staff performance
 - **Product affinity analysis** — frequently co-purchased items for smarter warehouse layout
 - **Event simulation** — model scenarios such as flash sales or supply delays
-- **AI chatbot** — natural-language interface over the platform data (LLM-powered: Groq / Google Gemini)
+- **AI chatbot** — natural-language interface over the platform data (LLM-powered: Groq llama-3.3-70b-versatile)
 - **MCP server** — exposes analytics to Claude and other MCP clients
 
 ---
@@ -55,7 +55,7 @@ The platform is composed of independent **FastAPI** microservices behind an **AP
 - **ML / Analytics:** statsmodels, scikit-learn, pandas, NumPy
 - **Frontend:** React, Vite
 - **Data:** SQLite (seed dataset included at `data/dark_store.db`)
-- **AI:** LLM chatbot (Groq / Google Gemini), Model Context Protocol (MCP) server
+- **AI:** LLM chatbot (Groq llama-3.3-70b-versatile), Model Context Protocol (MCP) server
 - **Ops:** Docker Compose, Makefile, pytest
 
 ---
@@ -71,8 +71,8 @@ The platform is composed of independent **FastAPI** microservices behind an **AP
 ├── mcp-server/        # MCP server for Claude integration
 ├── bin/               # Launch / stop helper scripts
 ├── data/              # Seed SQLite database
-├── tests/             # Unit / integration / e2e tests
-├── scenarios/         # Simulation scenario definitions
+├── tests/             # Unit / integration tests (93 passing)
+├── benchmarks/        # Reproducible measurements (results.json)
 ├── docker-compose.yml # Multi-service orchestration
 ├── Makefile           # Common dev commands (see `make help`)
 └── docs + paper       # PROJECT_DOCUMENTATION.md, RESEARCH_PAPER*, PRESENTATION.md
@@ -92,7 +92,7 @@ The platform is composed of independent **FastAPI** microservices behind an **AP
 
 ```bash
 cp .env.example .env
-# Edit .env and set your API keys (GROQ_API_KEY / GOOGLE_API_KEY) and secrets.
+# Edit .env and set your API keys (GROQ_API_KEY / GROQ_API_KEY) and secrets.
 ```
 
 ### 2. Install dependencies
@@ -142,7 +142,7 @@ make coverage        # coverage report
 ## Documentation
 
 - [`PROJECT_DOCUMENTATION.md`](PROJECT_DOCUMENTATION.md) — full platform documentation, API reference, and walkthrough
-- [`RESEARCH_PAPER.md`](RESEARCH_PAPER.md) / [`RESEARCH_PAPER_IEEE.pdf`](RESEARCH_PAPER_IEEE.pdf) — research paper (IEEE format)
+- [`RESEARCH_PAPER.md`](RESEARCH_PAPER.md) / [`RESEARCH_PAPER_IEEE.tex`](RESEARCH_PAPER_IEEE.tex) — research paper (IEEE format; compile the .tex for a PDF)
 - [`PRESENTATION.md`](PRESENTATION.md) — presentation notes
 - `DarkStore_Project_Report.docx` — detailed project report
 
@@ -159,4 +159,4 @@ make coverage        # coverage report
 
 ## License
 
-This project is shared for academic and demonstration purposes. Add a `LICENSE` file to specify reuse terms before any production or commercial use.
+MIT — see [LICENSE](LICENSE).

@@ -1,5 +1,5 @@
 """FastAPI application for data-service."""
-from fastapi import FastAPI, Query, HTTPException
+from fastapi import Depends, FastAPI, Query, HTTPException
 from contextlib import asynccontextmanager
 
 from .database import get_processor, DataProcessor
@@ -21,11 +21,14 @@ async def lifespan(app: FastAPI):
     # Shutdown: nothing special needed
 
 
+from shared.internal_auth import verify_internal_key
+
 app = FastAPI(
     title="DarkStore Data Service",
     description="Central data access service for DarkStore Analytics Platform",
     version="1.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
+    dependencies=[Depends(verify_internal_key)]
 )
 
 

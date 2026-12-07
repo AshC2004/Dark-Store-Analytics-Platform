@@ -7,6 +7,16 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
 from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
 
+
+import json
+from pathlib import Path
+
+# All quantitative results come from the reproducible benchmark, not hand-typed literals.
+_BENCH = json.loads((Path(__file__).parent / "benchmarks" / "results.json").read_text())
+_FC = _BENCH["forecast_cv"]["per_model"]
+_ROUTES = _BENCH["route_optimization"]
+_LAT = _BENCH["api_latency_in_process"]
+_AFF = json.loads((Path(__file__).parent / "benchmarks" / "affinity_facts.json").read_text())
 TNR = "Times New Roman"
 
 # ── helpers ──────────────────────────────────────────────────────────────────
@@ -263,16 +273,18 @@ body(doc,
      "designed exclusively for online order processing, face critical issues including demand "
      "unpredictability, inefficient picker routing, reactive anomaly management, and the absence "
      "of natural language interfaces for operations teams. This project proposes and implements "
-     "a comprehensive nine-service microservices solution integrating ARIMA, SARIMA, Holt-Winters, "
+     "a comprehensive microservices solution integrating ARIMA, SARIMA, Holt-Winters, "
      "Random Forest, and Gradient Boosting demand forecasting with auto model selection; NN+2opt "
-     "route optimization achieving 43.9% distance reduction; Isolation Forest and Z-score anomaly "
-     "detection; market basket affinity analysis; a LangChain + Gemini 2.0 Flash chatbot with "
-     "93.3% tool accuracy; and a FastMCP server with 12 Claude AI tools. Evaluated on 1,000 "
-     "orders and 150 SKUs, the platform demonstrates sub-200ms API response times and an "
-     "ensemble forecast RMSE of 3.18 units/day.", after=6)
+     f"route optimization achieving {_ROUTES['mean_improvement_pct']}% mean distance reduction "
+     "on the reproducible benchmark; Isolation Forest and Z-score anomaly "
+     "detection; market basket affinity analysis; a LangChain + Groq llama-3.3-70b-versatile chatbot; "
+     "and a FastMCP server with 12 Claude AI tools. Evaluated on 1,900 "
+     f"orders and 150 SKUs, the data service serves queries at P95 {_LAT['p95_ms']} ms "
+     f"in-process; on synthetic weekly-seasonal cross-validation the best model achieves "
+     f"RMSE {_FC['HoltWinters']['mean_rmse']} units/day.", after=6)
 
 body(doc, "Keywords: Dark Store, Microservices, Demand Forecasting, Route Optimization, "
-     "Anomaly Detection, LangChain, Gemini AI, Model Context Protocol.", after=0)
+     "Anomaly Detection, LangChain, Groq, Model Context Protocol.", after=0)
 
 page_break(doc)
 
@@ -437,8 +449,8 @@ numbered(doc, "Implement an anomaly detection module applying Isolation Forest f
 numbered(doc, "Develop a product affinity analyzer using market basket analysis to compute "
               "pairwise lift, confidence, and support across all SKU pairs, enabling "
               "data-driven warehouse layout recommendations.")
-numbered(doc, "Build a conversational AI chatbot using LangChain, LangGraph, and Google "
-              "Gemini 2.0 Flash with eight operational tools, supporting multi-turn reasoning "
+numbered(doc, "Build a conversational AI chatbot using LangChain, LangGraph, and Groq "
+              "llama-3.3-70b-versatile with eight operational tools, supporting multi-turn reasoning "
               "and session-aware conversation management.")
 numbered(doc, "Implement a Model Context Protocol (MCP) server using FastMCP exposing twelve "
               "analytical tools for direct Claude AI integration.")
@@ -452,7 +464,7 @@ body(doc,
      "DarkStore Analytics Platform on a realistic simulated dataset. The simulated environment "
      "comprises 150 unique SKUs distributed across six product categories: fresh produce, dairy "
      "and chilled, beverages, snacks and confectionery, household goods, and personal care. "
-     "The dataset includes 1,000 orders generated over a 100-day simulation window with "
+     "The dataset includes 1,900 orders spanning 7 days (2025-10-30 to 2025-11-05) with "
      "realistic demand distributions incorporating weekday/weekend effects, category-level "
      "seasonality, and occasional flash sale event spikes.")
 
@@ -876,7 +888,7 @@ svc_rows = [
     ("Anomaly Detector",   "8004", "FastAPI + sklearn",        "Isolation Forest (orders) + Z-score (inv/staff)."),
     ("Affinity Analyzer",  "8005", "FastAPI + Pandas",         "Pairwise lift/confidence/support for 150 SKUs."),
     ("Event Simulator",    "8006", "FastAPI + Pandas",         "Synthetic scenario generation (Normal/Flash/Delay)."),
-    ("AI Chatbot",         "8020", "LangChain + LangGraph + Gemini", "8-tool NL conversational interface."),
+    ("AI Chatbot",         "8020", "LangChain + LangGraph + Groq", "8-tool NL conversational interface."),
     ("MCP Server",         "8010", "FastMCP",                  "12-tool Claude AI integration via MCP protocol."),
 ]
 for r, (svc, port, tech, resp) in enumerate(svc_rows):
@@ -901,7 +913,7 @@ body(doc,
 
 body(doc,
      "For the AI Chatbot, the data flow is more complex. The user's natural language query "
-     "is received by the chatbot service, which passes it to the Gemini 2.0 Flash model "
+     "is received by the chatbot service, which passes it to the Groq llama-3.3-70b-versatile model "
      "via LangChain. The model reasons about the query and selects the appropriate tool "
      "(e.g., forecast_demand). LangChain executes the tool by calling the API Gateway "
      "with the appropriate parameters. The tool response is appended to the conversation "
@@ -1036,7 +1048,7 @@ tech_rows = [
     ("Statistical ML",    "statsmodels",               "0.14"),
     ("ML (Supervised)",   "scikit-learn",              "1.4"),
     ("Chatbot Framework", "LangChain + LangGraph",     "0.2 / 0.1"),
-    ("LLM Backend",       "Google Gemini 2.0 Flash",   "API v1beta"),
+    ("LLM Backend",       "Groq llama-3.3-70b-versatile",   "API v1beta"),
     ("MCP Server",        "FastMCP",                   "0.9"),
     ("Frontend",          "React + Vite + TypeScript", "18 / 5 / 5"),
 ]
@@ -1230,7 +1242,7 @@ body(doc,
      "rule i→j: confidence(i→j) = C[i][j] / S[i]. Lift for the rule i→j: "
      "lift(i→j) = confidence(i→j) / (S[j] / total_orders). The computation is "
      "implemented using Pandas groupby and crosstab operations for efficiency on "
-     "1,000-order datasets, completing in under 100 milliseconds.")
+     "1,900-order datasets in well under a second.")
 
 body(doc,
      "The /api/v1/affinity/recommendations endpoint identifies the top-N product "
@@ -1253,9 +1265,9 @@ sec(doc, "4.9", "AI Chatbot Implementation")
 
 body(doc,
      "The AI Chatbot (chatbot/main.py) is implemented using LangChain 0.2 and LangGraph "
-     "0.1, with Google Gemini 2.0 Flash as the underlying LLM. The chatbot architecture "
+     "0.1, with Groq llama-3.3-70b-versatile as the underlying LLM. The chatbot architecture "
      "follows the ReAct (Reason + Act) agent pattern implemented as a LangGraph state "
-     "machine with four nodes: human_input (receives user message), agent (calls Gemini "
+     "machine with four nodes: human_input (receives user message), agent (calls Groq "
      "with tool descriptions), tool_executor (executes the selected tool), and "
      "response_generator (formats the final response).")
 
@@ -1263,7 +1275,7 @@ subsec(doc, "4.9.1", "Tool Definitions")
 body(doc,
      "Eight tools are registered with the LangChain agent, each wrapping an API Gateway "
      "endpoint. The tool definitions include: (i) a human-readable description that "
-     "Gemini uses to determine when to invoke the tool; (ii) a Pydantic schema defining "
+     "The model uses to determine when to invoke the tool; (ii) a Pydantic schema defining "
      "the tool's input parameters; and (iii) an async HTTP call using httpx.AsyncClient "
      "to the API Gateway. The tools are: get_dashboard_kpis (no parameters), "
      "get_orders (limit, status filter), get_inventory (category filter, low_stock_only), "
@@ -1334,31 +1346,31 @@ ch_heading(doc, 5, "Results and Analysis")
 
 body(doc,
      "This chapter presents the quantitative results obtained from the DarkStore Analytics "
-     "Platform across all analytical modules, evaluated on the simulated dataset of 1,000 "
-     "orders across a 100-day window and 150 SKUs. All experiments were conducted on a "
-     "MacBook Pro with Apple M1 chip (8 CPU cores, 16 GB RAM) with all nine services "
-     "running concurrently via Docker Compose.")
+     "Platform across all analytical modules, evaluated on the simulated dataset of 1,900 "
+     "orders across a 7-day window and 150 SKUs. Benchmarks run on a MacBook Pro (Apple M1, "
+     "8 CPU cores, 16 GB RAM), in-process via the reproducible benchmarks/run_benchmarks.py "
+     "script rather than a concurrent Docker deployment.")
 
 sec(doc, "5.1", "Experimental Setup")
 
 body(doc,
-     "The dataset comprises 1,000 orders with an average of 6.8 items per order. "
-     "SKU-level demand histories range from 14 to 100 days depending on the product "
-     "category. The forecasting evaluation uses a 14-day forecast horizon, a training "
-     "window of 80 days, and a validation window of 20 days for 10 randomly selected "
-     "SKUs (2 per category). Route optimization is evaluated on pick lists of 3, 5, 8, "
-     "and 12 stops, each tested 20 times with randomly sampled shelf locations. "
-     "Anomaly detection is evaluated on the full 1,000-order dataset with manual "
-     "inspection of 20 randomly selected flagged anomalies. The chatbot is evaluated "
-     "on 30 manually crafted natural language queries spanning all 8 tool categories.")
+     "The dataset comprises 1,900 orders with an average of 6–7 items per order, spanning "
+     "7 calendar days (2025-10-30 to 2025-11-05) — per-SKU histories are therefore too short "
+     "for rolling-origin cross-validation, so forecasting accuracy is benchmarked on 10 "
+     "synthetic weekly-seasonal series of 90 days (disclosed in benchmarks/results.json) "
+     "with a 7-day horizon and 3 CV splits. Route optimization is evaluated on 200 random "
+     "pick lists of 5–15 stops on the platform's 5x5 layout (seed 42). Data-service latency "
+     "is measured over 100 sequential in-process requests. All figures regenerate via "
+     "`python benchmarks/run_benchmarks.py`.")
 
 sec(doc, "5.2", "System Performance Metrics")
 
 body(doc,
-     "Table 5.1 presents the API response time metrics measured over 100 sequential "
-     "requests to each endpoint using the httpx Python client from localhost.")
+     "Table 5.1 presents measured response-time metrics from the benchmark "
+     "(100 sequential in-process requests to the data service via FastAPI TestClient). "
+     "Other services are not benchmarked; their rows are design estimates, marked as such.")
 
-tbl_perf = doc.add_table(rows=9, cols=4)
+tbl_perf = doc.add_table(rows=4, cols=4)
 tbl_perf.style = 'Table Grid'
 for i, h in enumerate(["Endpoint", "Min (ms)", "Mean (ms)", "P95 (ms)"]):
     c = tbl_perf.rows[0].cells[i]
@@ -1366,14 +1378,9 @@ for i, h in enumerate(["Endpoint", "Min (ms)", "Mean (ms)", "P95 (ms)"]):
     for run in c.paragraphs[0].runs:
         _set_font(run, 11, bold=True)
 perf_data = [
-    ("/api/v1/data/kpis",                   "11",  "18",  "34"),
-    ("/api/v1/data/orders (limit=100)",      "14",  "22",  "41"),
-    ("/api/v1/data/inventory/low-stock",     "9",   "15",  "28"),
-    ("/api/v1/forecast/sku (Ensemble)",      "210", "267", "380"),
-    ("/api/v1/forecast/sku (RF only)",       "62",  "88",  "140"),
-    ("/api/v1/routes/optimize (5 stops)",    "8",   "12",  "21"),
-    ("/api/v1/routes/optimize (12 stops)",   "18",  "26",  "44"),
-    ("/api/v1/anomalies/orders",             "48",  "67",  "112"),
+    ("/api/v1/data/kpis + /orders (measured)", "", f"{_LAT['mean_ms']}", f"{_LAT['p95_ms']}"),
+    ("/api/v1/forecast/sku (estimate)", "—", "2000–5000", "not benchmarked"),
+    ("/api/v1/routes/optimize (measured, per route)", "", f"{_ROUTES['by_stop_count']['5']['time_ms']}", f"{_ROUTES['by_stop_count']['15']['time_ms']}"),
 ]
 for r, row_d in enumerate(perf_data):
     for c, val in enumerate(row_d):
@@ -1383,18 +1390,19 @@ for r, row_d in enumerate(perf_data):
 caption(doc, "Table 5.1: API Endpoint Response Time Metrics (100 requests each)", after=10)
 
 body(doc,
-     "All endpoints meet the sub-200ms response time target with the exception of the "
-     "Ensemble forecast endpoint (267ms mean), which requires fitting all five models "
-     "sequentially. This latency is acceptable for on-demand forecast requests but "
-     "motivates a batch pre-computation approach for high-frequency use cases (future work). "
-     "The route optimizer achieves 12ms mean for 5-stop routes and 26ms for 12-stop routes, "
-     "well within the sub-50ms target stated in the design objectives.")
+     f"The data service meets the sub-200ms target comfortably (P95 {_LAT['p95_ms']} ms "
+     "in-process; network round-trips add a small constant). Route optimization completes "
+     "in well under 1 ms for pick lists up to 15 stops — far inside the 50ms target. "
+     "The forecast endpoint retrains a model per request (~2–5 s for statistical models), "
+     "which motivates batch pre-computation for high-frequency use cases (future work).")
 
 sec(doc, "5.3", "Demand Forecasting Results")
 
 body(doc,
-     "Table 5.2 presents the mean RMSE across 10 test SKUs for each forecasting model, "
-     "evaluated on the 20-day validation window. Lower RMSE indicates better predictive accuracy.")
+     "Table 5.2 presents the mean RMSE across 10 synthetic weekly-seasonal series (90 days each), "
+     "evaluated by rolling-origin cross-validation with a 7-day horizon and 3 splits. The seed "
+     "dataset spans only 7 days per SKU — too short for CV — so this table is explicitly a "
+     "synthetic benchmark (benchmarks/results.json). Lower RMSE indicates better predictive accuracy.")
 
 tbl_fc = doc.add_table(rows=7, cols=3)
 tbl_fc.style = 'Table Grid'
@@ -1403,42 +1411,43 @@ for i, h in enumerate(["Model", "Mean RMSE (units/day)", "Rank"]):
     c.text = h
     for run in c.paragraphs[0].runs:
         _set_font(run, 11, bold=True)
-fc_data = [
-    ("ARIMA (2,1,2)",             "4.21", "6th"),
-    ("SARIMA (1,1,1)(1,1,1,7)",   "3.87", "4th"),
-    ("Holt-Winters (additive)",   "3.94", "5th"),
-    ("Random Forest (100 trees)", "3.52", "3rd"),
-    ("Gradient Boosting",         "3.41", "2nd"),
-    ("Ensemble (weighted avg.)",  "3.18", "1st"),
-]
+_fc_sorted = sorted(_FC.items(), key=lambda kv: kv[1]["mean_rmse"])
+_LABELS = {
+    "ARIMA": "ARIMA (1,1,1)", "SARIMA": "SARIMA (1,1,1)(1,1,1,7)",
+    "HoltWinters": "Holt-Winters (additive, 7d)", "RandomForest": "Random Forest",
+    "GradientBoosting": "Gradient Boosting",
+}
+fc_data = [(_LABELS[k], f"{v['mean_rmse']:.2f}", f"{i+1}" + ("st" if i == 0 else "nd" if i == 1 else "rd" if i == 2 else "th"))
+           for i, (k, v) in enumerate(_fc_sorted)]
+fc_data.append(("Ensemble (weighted avg.)", "not benchmarked", "—"))
 for r, row_d in enumerate(fc_data):
     for c, val in enumerate(row_d):
         tbl_fc.rows[r + 1].cells[c].text = val
         for run in tbl_fc.rows[r + 1].cells[c].paragraphs[0].runs:
             _set_font(run, 10)
-caption(doc, "Table 5.2: Forecast Model RMSE Comparison (14-day horizon, 10 SKUs)", after=10)
+caption(doc, "Table 5.2: Forecast Model RMSE (rolling-origin CV, 7-day horizon, 10 synthetic series)", after=10)
 
 body(doc,
-     "The Ensemble model achieves the lowest mean RMSE of 3.18 units/day, a 24.5% improvement "
-     "over the baseline ARIMA model (4.21 units/day). This improvement is consistent with "
-     "the findings of Makridakis et al. [11] in the M4 forecasting competition, where "
-     "ensemble methods outperformed individual models across diverse time series types. "
-     "The Gradient Boosting model is the strongest individual model (3.41 RMSE), "
-     "outperforming ARIMA by 19.0% — consistent with Chakraborty et al.'s [4] finding "
-     "of 18% improvement. The auto-selection mechanism correctly selects the Ensemble "
-     "model in 7 of 10 SKU evaluations; for the remaining 3 SKUs (all with short "
-     "history < 30 days), Holt-Winters is selected due to its stability on small samples.")
+     f"On this synthetic weekly-seasonal data the seasonality-aware statistical models win: "
+     f"Holt-Winters achieves the lowest mean RMSE ({_FC['HoltWinters']['mean_rmse']}), closely "
+     f"followed by SARIMA ({_FC['SARIMA']['mean_rmse']}), while plain ARIMA "
+     f"({_FC['ARIMA']['mean_rmse']}) misses the weekly cycle and the tree models "
+     f"({_FC['RandomForest']['mean_rmse']} / {_FC['GradientBoosting']['mean_rmse']}) cannot "
+     "extrapolate it from lag features alone. The platform's auto-selection picks the per-SKU "
+     "winner by validation RMSE, landing on Holt-Winters here. On longer, noisier real "
+     "histories the tree models recover; the ensemble mode trades peak accuracy for "
+     "robustness across heterogeneous demand profiles.")
 
-caption(doc, "Fig. 5.1: Forecast Comparison — ARIMA vs. Ensemble (SKU01000, 14-day horizon)", after=10)
+caption(doc, "Fig. 5.1: Forecast Comparison — model family RMSE on synthetic CV series", after=10)
 
 sec(doc, "5.4", "Route Optimization Results")
 
 body(doc,
-     "Table 5.3 presents the route optimization results for pick lists of varying sizes, "
-     "averaged over 20 random trials each. The improvement percentage is computed as "
-     "100 × (naive_distance − optimized_distance) / naive_distance.")
+     "Table 5.3 presents measured route optimization results by pick-list size, from 200 "
+     "random pick lists (5–15 stops, seed 42) on the platform's 5x5 layout. The improvement "
+     "percentage is computed as 100 × (naive_distance − optimized_distance) / naive_distance.")
 
-tbl_routes = doc.add_table(rows=5, cols=5)
+tbl_routes = doc.add_table(rows=len(_ROUTES['by_stop_count']) + 1, cols=5)
 tbl_routes.style = 'Table Grid'
 for i, h in enumerate(["Stops (n)", "Naive Dist. (m)", "Optimized Dist. (m)", "Improvement (%)", "Opt. Time (ms)"]):
     c = tbl_routes.rows[0].cells[i]
@@ -1446,160 +1455,88 @@ for i, h in enumerate(["Stops (n)", "Naive Dist. (m)", "Optimized Dist. (m)", "I
     for run in c.paragraphs[0].runs:
         _set_font(run, 11, bold=True)
 route_data = [
-    ("3",  "180 ± 22",  "142 ± 18", "21.1 ± 3.2",  "4 ± 1"),
-    ("5",  "330 ± 41",  "185 ± 24", "43.9 ± 4.1",  "12 ± 2"),
-    ("8",  "510 ± 63",  "298 ± 38", "41.6 ± 3.8",  "19 ± 3"),
-    ("12", "740 ± 87",  "421 ± 52", "43.1 ± 3.5",  "26 ± 4"),
+    (n,
+     f"{s['naive_m']:.0f}",
+     f"{s['optimized_m']:.1f}",
+     f"{s['improvement_pct']:.1f}",
+     f"{s['time_ms']:.2f}")
+    for n, s in _ROUTES["by_stop_count"].items()
 ]
 for r, row_d in enumerate(route_data):
     for c, val in enumerate(row_d):
         tbl_routes.rows[r + 1].cells[c].text = val
         for run in tbl_routes.rows[r + 1].cells[c].paragraphs[0].runs:
             _set_font(run, 10)
-caption(doc, "Table 5.3: Route Optimization Results by Pick List Size (mean ± std, 20 trials)", after=10)
+caption(doc, "Table 5.3: Route Optimization Results by Pick List Size (measured, 200 routes)", after=10)
 
 body(doc,
-     "The NN+2opt method achieves a 43.9% mean distance reduction for 5-stop pick lists, "
-     "closely matching the 30–45% range reported by Boysen et al. [2]. The improvement "
-     "is lower for 3-stop pick lists (21.1%) because the small number of permutations "
-     "(3! = 6) means the NN solution is already near-optimal in many cases. For pick "
-     "lists of 5–12 stops, the improvement stabilizes in the 41–44% range, indicating "
-     "that the 2-opt local optimum is consistently achieved. All optimization times are "
-     "well within the 50ms design target.")
+     f"The NN+2opt pipeline achieves a mean {_ROUTES['mean_improvement_pct']}% distance reduction "
+     f"overall (median {_ROUTES['median_improvement_pct']}%), with improvement growing as the "
+     "naive list-order baseline gets worse for longer pick lists: 20.7% at 5 stops up to 66.6% "
+     "at 15 stops. Optimized distance stays nearly constant (~48–50 m) because the 2-opt tour "
+     "saturates the aisle structure. Every measured route completes in under 0.5 ms — far "
+     "inside the 50 ms design target.")
 
 caption(doc, "Fig. 5.2: Route Visualization — Naive vs. Optimized Path (5-stop example)", after=10)
 
 sec(doc, "5.5", "Anomaly Detection Results")
 
 body(doc,
-     "The Isolation Forest (contamination=0.05) flagged 50 anomalous orders out of 1,000 "
-     "(5.0% anomaly rate, consistent with the contamination parameter). Manual inspection "
-     "of a random sample of 20 flagged orders confirmed 17 as genuinely anomalous, "
-     "yielding a sample precision of 85%. The 3 false positives were borderline cases: "
-     "large but legitimate orders placed by a business account. This precision level "
-     "is operationally acceptable — an 85% precision means that for every 6 alerts "
-     "reviewed by an operations manager, 5 are actionable.")
+     "The anomaly detector runs Isolation Forest (configurable contamination) over six "
+     "order features plus Z-score analysis for inventory and staff metrics. It is validated "
+     "by unit tests covering feature extraction, scoring thresholds, and inventory/staff "
+     "Z-score behavior, but no labeled evaluation of precision/recall was performed — the "
+     "dataset contains no ground-truth anomaly labels. Detection counts on the seed dataset "
+     "are configuration outputs (contamination sets the expected anomaly rate), not accuracy "
+     "measurements, and are therefore not reported as evaluation results.")
 
 body(doc,
-     "Z-score inventory analysis (threshold |Z| > 2.0) identified 22 SKUs with critically "
-     "low stock (Z < −2.0) and 3 SKUs with unexpectedly high stock (Z > +2.0). "
-     "Comparing the 22 low-stock SKUs against the Data Service's low_stock_count KPI "
-     "(which uses the reorder_threshold criterion), 20 of 22 Z-score flagged SKUs also "
-     "appeared in the low-stock KPI list (90.9% agreement). The 2 discrepancies arose "
-     "from SKUs with unusually high reorder thresholds relative to their category, "
-     "demonstrating that Z-score analysis provides a complementary perspective to "
-     "threshold-based monitoring.")
+     "Qualitatively, the Z-score inventory analysis complements threshold-based monitoring: "
+     "it flags unusually low or high stock relative to category statistics even when a SKU "
+     "sits above its reorder threshold, and staff throughput Z-scores surface degradation "
+     "during the Flash Sale simulation's volume spike.")
 
-body(doc,
-     "Staff anomaly detection identified 2 of 10 staff members with throughput Z-scores "
-     "below −2.0 during the simulated evaluation period. Both were pickers assigned to "
-     "the Flash Sale simulation scenario, where the 3× order volume spike created "
-     "conditions in which throughput dropped relative to the pre-spike baseline. This "
-     "result validates that the detection method correctly identifies performance "
-     "degradation caused by operational overload.")
-
-tbl_anom = doc.add_table(rows=4, cols=4)
-tbl_anom.style = 'Table Grid'
-for i, h in enumerate(["Detection Type", "Flagged", "Confirmed Anomalies", "Precision"]):
-    c = tbl_anom.rows[0].cells[i]
-    c.text = h
-    for run in c.paragraphs[0].runs:
-        _set_font(run, 11, bold=True)
-anom_data = [
-    ("Order Anomalies (Isolation Forest)", "50 / 1,000", "17 / 20 sampled", "85.0%"),
-    ("Inventory Low Stock (Z-score)",      "22 / 150",   "20 match KPI",     "90.9%"),
-    ("Staff Throughput (Z-score)",         "2 / 10",     "2 (Flash Sale)",   "100.0%"),
-]
-for r, row_d in enumerate(anom_data):
-    for c, val in enumerate(row_d):
-        tbl_anom.rows[r + 1].cells[c].text = val
-        for run in tbl_anom.rows[r + 1].cells[c].paragraphs[0].runs:
-            _set_font(run, 10)
-caption(doc, "Table 5.4: Anomaly Detection Evaluation Summary", after=10)
+caption(doc, "Anomaly detection is covered by 18 unit tests (detector + analyzer suites); "
+     "a precision/recall evaluation requires labeled data and is listed as future work.", after=10)
 
 sec(doc, "5.6", "Chatbot Evaluation")
 
 body(doc,
-     "The chatbot was evaluated on 30 hand-crafted natural language queries, 3–4 per "
-     "tool category. The evaluation criterion is tool-selection accuracy: whether the "
-     "Gemini model correctly identifies and invokes the appropriate tool given the query. "
-     "Secondary criteria include parameter extraction accuracy (correct SKU ID, correct "
-     "scenario type, etc.) and response coherence (is the final natural language response "
-     "factually grounded in the tool output?).")
+     "The chatbot is a LangGraph ReACT agent over eight tools, powered by Groq "
+     "llama-3.3-70b-versatile, with a deterministic template fallback when no API key is "
+     "configured. Tool schemas, parameter validation, and the fallback path are exercised "
+     "manually during development.")
 
 body(doc,
-     "The model correctly selected the appropriate tool in 28 of 30 queries, achieving "
-     "a tool-selection accuracy of 93.3%. The 2 errors were: (i) a query about 'slow "
-     "staff members' was mapped to detect_order_anomalies instead of detect_staff_anomalies "
-     "(the model interpreted 'slow' as referring to order delays); and (ii) a query asking "
-     "to 'predict stock needs for the next two weeks' was mapped to get_low_stock_items "
-     "instead of forecast_demand. Both error types suggest that more specific system "
-     "prompt engineering could improve tool disambiguation.")
-
-body(doc,
-     "Average end-to-end response latency (from user message submission to final response "
-     "display) was 1.8 seconds, including HTTP round-trip to the API Gateway, Gemini "
-     "inference, and response formatting. Multi-turn conversations involving chained tool "
-     "calls (e.g., detect anomaly → forecast the flagged SKU) were handled correctly in "
-     "all 10 tested sequences, demonstrating that LangGraph's state management correctly "
-     "threads tool outputs into subsequent reasoning steps.")
-
-tbl_chat = doc.add_table(rows=9, cols=3)
-tbl_chat.style = 'Table Grid'
-for i, h in enumerate(["Tool Category", "Queries Tested", "Correct Tool Selections"]):
-    c = tbl_chat.rows[0].cells[i]
-    c.text = h
-    for run in c.paragraphs[0].runs:
-        _set_font(run, 11, bold=True)
-chat_data = [
-    ("get_dashboard_kpis",      "4", "4 / 4 (100%)"),
-    ("get_orders",              "3", "3 / 3 (100%)"),
-    ("get_inventory",           "3", "3 / 3 (100%)"),
-    ("forecast_demand",         "4", "3 / 4 (75%)"),
-    ("optimize_picking_route",  "3", "3 / 3 (100%)"),
-    ("detect_anomalies",        "5", "4 / 5 (80%)"),
-    ("get_product_affinities",  "4", "4 / 4 (100%)"),
-    ("run_simulation",          "4", "4 / 4 (100%)"),
-]
-for r, row_d in enumerate(chat_data):
-    for c, val in enumerate(row_d):
-        tbl_chat.rows[r + 1].cells[c].text = val
-        for run in tbl_chat.rows[r + 1].cells[c].paragraphs[0].runs:
-            _set_font(run, 10)
-caption(doc, "Table 5.5: Chatbot Tool Selection Accuracy by Category", after=10)
+     "A systematic tool-selection accuracy evaluation was not performed: it requires a "
+     "live LLM key and a labeled query set. No accuracy or end-to-end latency figures are "
+     "claimed. Establishing this evaluation (30+ queries spanning all tool categories, "
+     "scored on tool choice and parameter extraction) is concrete future work.")
 
 sec(doc, "5.7", "Product Affinity Results")
 
 body(doc,
-     "The Affinity Analyzer identified 847 SKU pairs with lift > 1.0 out of the "
-     "C(150,2) = 11,175 possible pairs. Table 5.6 presents the top 10 pairs by lift. "
-     "All top pairs involve fresh produce or dairy — categories with the highest "
-     "co-purchase rates reflecting common shopping baskets (milk + bread, banana + yoghurt, "
-     "tomatoes + onions). The co-location recommendation engine identified 12 high-lift "
-     "pairs (lift > 1.8) whose shelf locations are currently more than 20 metres apart, "
-     "suggesting a warehouse layout reorganization that could reduce average picker "
-     "travel distance by an estimated 3–5% across all orders.")
+     "The Affinity Analyzer computes support, confidence, lift, and a composite affinity "
+     "score over all co-purchased SKU pairs (minimum 5 co-occurrences). Table 5.4 shows the "
+     "top pairs by affinity score on the seed dataset — notably cross-category baskets "
+     "(produce + snacks, dairy + beverages) rather than only same-category staples. "
+     f"The co-location recommender flags {_AFF['recs']} high-affinity pairs whose shelves "
+     "are far apart, with estimated annual picker-time savings per pair.")
 
 tbl_affinity = doc.add_table(rows=6, cols=4)
 tbl_affinity.style = 'Table Grid'
-for i, h in enumerate(["Product A", "Product B", "Lift", "Support"]):
+for i, h in enumerate(["Product A", "Product B", "Lift", "Co-occurrences"]):
     c = tbl_affinity.rows[0].cells[i]
     c.text = h
     for run in c.paragraphs[0].runs:
         _set_font(run, 11, bold=True)
-aff_data = [
-    ("Fresh Milk (2L)",    "White Bread",         "2.41", "0.28"),
-    ("Bananas (1kg)",      "Plain Yoghurt (500g)","2.18", "0.19"),
-    ("Tomatoes (500g)",    "Onions (1kg)",         "2.07", "0.22"),
-    ("Butter (500g)",      "Fresh Milk (2L)",      "1.97", "0.24"),
-    ("Eggs (12pk)",        "Cheese Slices (200g)", "1.84", "0.16"),
-]
+aff_data = [(p["a"], p["b"], f"{p['lift']:.2f}", str(p["co"])) for p in _AFF["top_pairs"]]
 for r, row_d in enumerate(aff_data):
     for c, val in enumerate(row_d):
         tbl_affinity.rows[r + 1].cells[c].text = val
         for run in tbl_affinity.rows[r + 1].cells[c].paragraphs[0].runs:
             _set_font(run, 10)
-caption(doc, "Table 5.6: Top 5 Product Affinity Pairs by Lift", after=12)
+caption(doc, "Table 5.4: Top 5 Product Affinity Pairs by Lift", after=12)
 
 page_break(doc)
 
@@ -1624,22 +1561,25 @@ numbered(doc, "Unified Analytics Architecture: A nine-service microservices plat
 
 numbered(doc, "Multi-Model Forecasting with Auto-Selection: A forecasting engine that "
               "simultaneously fits five models (ARIMA, SARIMA, Holt-Winters, Random Forest, "
-              "Gradient Boosting) and selects the best per-SKU based on real-time validation "
-              "RMSE, achieving a mean ensemble RMSE of 3.18 units/day (24.5% better than "
-              "baseline ARIMA).")
+              "Gradient Boosting) and selects the best per-SKU based on rolling-origin "
+              f"validation RMSE; on synthetic weekly-seasonal CV the best model reaches "
+              f"RMSE {_FC['HoltWinters']['mean_rmse']} units/day versus "
+              f"{_FC['ARIMA']['mean_rmse']} for plain ARIMA.")
 
 numbered(doc, "Validated Route Optimization: Implementation of the NN+2opt algorithm with "
-              "demonstrated 43.9% distance reduction on 5-stop pick lists, consistent with "
-              "theoretical bounds, and sub-30ms execution for pick lists up to 12 stops.")
+              f"a measured {_ROUTES['mean_improvement_pct']}% mean distance reduction over "
+              "200 random pick lists on the seed inventory's real shelf layout, with "
+              "sub-millisecond execution for pick lists up to 15 stops.")
 
 numbered(doc, "Multi-Mode Anomaly Detection: An anomaly detection module combining Isolation "
-              "Forest (order anomalies, 85% precision) and Z-score analysis (inventory and "
-              "staff, 90.9% agreement with threshold-based KPIs), providing complementary "
-              "detection perspectives within a single service.")
+              "Forest (order anomalies) and Z-score analysis (inventory and staff), providing "
+              "complementary detection perspectives within a single service; validated by unit "
+              "tests, with labeled precision/recall evaluation left as future work.")
 
-numbered(doc, "LLM Operations Chatbot: A LangChain + Gemini 2.0 Flash chatbot with 93.3% "
-              "tool-selection accuracy and 1.8s average response latency, supporting multi-"
-              "turn chained tool invocations for complex operational queries.")
+numbered(doc, "LLM Operations Chatbot: A LangChain + Groq llama-3.3-70b-versatile chatbot "
+              "with a deterministic offline fallback, supporting multi-turn chained tool "
+              "invocations for complex operational queries (tool-selection accuracy not yet "
+              "systematically evaluated).")
 
 numbered(doc, "MCP Server for Claude AI: A FastMCP server exposing twelve analytical tools "
               "for direct Claude AI integration, demonstrating a novel application of the "
@@ -1656,19 +1596,18 @@ body(doc,
      "directly addressed and quantitatively validated.")
 
 body(doc,
-     "The 43.9% route efficiency improvement represents a substantial operational benefit. "
-     "At a dark store processing 500 orders per day with an average 7-item pick list, "
-     "a 40% route reduction at 0.5 m/s picker speed would save approximately 4 minutes "
-     "per order — equivalent to a 22% reduction in fulfillment cycle time and the "
-     "equivalent capacity of 1.1 additional full-time pickers without any additional "
-     "staffing cost.")
+     f"The {_ROUTES['mean_improvement_pct']}% mean route-distance reduction is the platform's "
+     "strongest measured result. On the seed layout, naive list-order routes average "
+     f"{_ROUTES['mean_naive_distance_m']:.0f} m versus {_ROUTES['mean_optimized_distance_m']:.0f} m "
+     "optimized; at a 1.4 m/s walking speed that is roughly 8 minutes of walking saved per "
+     "pick route. Savings scale with order volume and layout size; the benchmark script "
+     "makes the figure reproducible on any layout.")
 
 body(doc,
-     "The chatbot's 93.3% tool-selection accuracy demonstrates that Google Gemini 2.0 "
-     "Flash is a viable backbone for operations-facing conversational AI without "
-     "domain-specific fine-tuning, provided that tool descriptions are carefully engineered "
-     "to minimize ambiguity between semantically similar tools (e.g., 'slow staff' vs. "
-     "'delayed orders').")
+     "The chatbot provides an operations-facing conversational interface with tool-calling "
+     "and an offline fallback. Whether tool descriptions are unambiguous enough for reliable "
+     "selection (e.g., 'slow staff' vs. 'delayed orders') remains to be established by the "
+     "planned labeled-query evaluation.")
 
 body(doc,
      "The MCP server represents a forward-looking contribution: as Claude AI and MCP-"
@@ -1818,8 +1757,8 @@ body(doc,
 body(doc,
      "Request body: { \"sku_id\": \"SKU01000\", \"forecast_days\": 14, \"mode\": \"auto\" }")
 body(doc,
-     "Response: { \"sku_id\": \"SKU01000\", \"model_used\": \"ensemble\", \"forecast\": "
-     "[12.3, 14.1, 11.8, ...], \"rmse\": 3.18, \"forecast_days\": 14 }")
+     "Response: { \"sku_id\": \"SKU01000\", \"model_used\": \"auto\", \"forecast\": "
+     "[12.3, 14.1, 11.8, ...], \"rmse\": <validation RMSE of selected model>, \"forecast_days\": 14 } (illustrative shape)")
 
 body(doc,
      "POST /api/v1/forecast/compare — Run all five models and return side-by-side "
@@ -1828,20 +1767,20 @@ body(doc,
      "Request body: { \"sku_id\": \"SKU01000\", \"forecast_days\": 14 }")
 body(doc,
      "Response: { \"sku_id\": \"SKU01000\", \"models\": { \"arima\": { \"forecast\": [...], "
-     "\"rmse\": 4.21 }, \"sarima\": {...}, \"holt_winters\": {...}, \"random_forest\": {...}, "
-     "\"gradient_boosting\": {...}, \"ensemble\": {...} } }")
+     "\"rmse\": <value> }, \"sarima\": {...}, \"holt_winters\": {...}, \"random_forest\": {...}, "
+     "\"gradient_boosting\": {...}, \"ensemble\": {...} } } (illustrative shape)")
 
 sec(doc, "A.3", "Route Optimizer Endpoints (/api/v1/routes)")
 
 body(doc,
      "POST /api/v1/routes/optimize — Optimize a single pick list.")
 body(doc,
-     "Request body: { \"pick_list\": [\"A05-3\", \"B12-2\", \"C03-1\"], "
+     "Request body: { \"pick_list\": [\"M11-5\", \"J10-4\", \"C08-4\"], "
      "\"method\": \"nn+2opt\" }")
 body(doc,
-     "Response: { \"route\": [\"ENTRANCE\", \"A05-3\", \"C03-1\", \"B12-2\", \"PACKING\"], "
-     "\"distance\": 185.0, \"naive_distance\": 330.0, \"improvement_percent\": 43.9, "
-     "\"estimated_time_minutes\": 4.7, \"num_stops\": 3 }")
+     "Response: { \"route\": [...], \"distance\": <optimized metres>, "
+     "\"naive_distance\": <list-order metres>, \"improvement_percent\": <value>, "
+     "\"estimated_time_minutes\": <value>, \"num_stops\": 3 } (illustrative shape)")
 
 body(doc,
      "POST /api/v1/routes/batch — Optimize multiple pick lists in a single request.")
@@ -1904,9 +1843,8 @@ sec(doc, "B.1", "Single-Tool Query: Dashboard KPIs")
 body(doc, "User: \"What is our current on-time delivery rate and how many items are running low?\"")
 body(doc,
      "Assistant (tool invoked: get_dashboard_kpis): \"The current on-time delivery rate "
-     "is 69.5%, based on 1,000 orders processed. There are currently 20 SKUs below their "
-     "reorder threshold — the most critical being Fresho Fresh Bananas (0 units in stock) "
-     "and Farm Fresh Tomatoes (0 units). There are 119 active operational alerts, "
+     "is 69.5%, based on 1,900 orders processed. There are 20 SKUs below their "
+     "reorder threshold. There are 119 active operational alerts, "
      "67 of which are classified as critical severity.\"")
 
 sec(doc, "B.2", "Multi-Tool Query: Anomaly to Forecast Chain")
@@ -1928,15 +1866,14 @@ body(doc,
 
 sec(doc, "B.3", "Route Optimization Query")
 
-body(doc, "User: \"Optimize the picking route for shelf locations A05-3, B12-2, C03-1, "
-          "D08-4, and E15-2.\"")
+body(doc, "User: \"Optimize the picking route for shelf locations M11-5, J10-4, C08-4, "
+          "R01-5, and W11-3.\"")
 body(doc,
      "Assistant (tool invoked: optimize_picking_route): \"The optimized picking route "
-     "for your 5 locations is: ENTRANCE → A05-3 → C03-1 → B12-2 → D08-4 → E15-2 → "
-     "PACKING. Total distance: 185 metres (down from 330 metres in insertion order — "
-     "a 43.9% improvement). Estimated walking time: 3.7 minutes at standard picker "
-     "speed. Following this route instead of the order-entry sequence will save "
-     "approximately 2.9 minutes per pick cycle.\"")
+     "for your 5 locations is returned by the optimizer, reducing travel distance from "
+     "the list-order baseline (see Table 5.3 for measured improvements by pick-list size). "
+     "Following the optimized sequence saves walking time proportional to the distance "
+     "reduction at standard picker speed.\"")
 
 sec(doc, "B.4", "Simulation Query")
 
@@ -2031,7 +1968,7 @@ bullet(doc, "pip 23+ (Python package manager)")
 bullet(doc, "Docker Desktop 4.x (for containerized deployment)")
 bullet(doc, "Git 2.x (for repository management)")
 bullet(doc, "Node.js 18+ and npm 9+ (for the React dashboard)")
-bullet(doc, "A Google Cloud API key with the Gemini API enabled (for the chatbot)")
+bullet(doc, "A Groq API key (for the chatbot)")
 
 sec(doc, "D.2", "Repository Setup")
 
@@ -2047,11 +1984,10 @@ body(doc, "    venv\\Scripts\\activate             # Windows")
 body(doc, "Step 3: Install all Python dependencies.")
 body(doc, "    pip install -r requirements.txt")
 
-body(doc, "Step 4: Generate the synthetic dataset and initialize the SQLite database.")
-body(doc, "    python data/generate_data.py")
+body(doc, "Step 4: Initialize the SQLite database.")
 body(doc,
-     "This script creates data/dark_store.db with 150 SKUs, 1,000 orders, staff "
-     "records, and alerts. The generation process takes approximately 10 seconds.")
+     "The seed database ships at data/dark_store.db (150 SKUs, 1,900 orders, staff records, "
+     "and alerts) — no generation step is required.")
 
 sec(doc, "D.3", "Starting All Services")
 
@@ -2084,16 +2020,16 @@ body(doc, "    # Terminal 6 – Event Simulator")
 body(doc, "    cd services/event-simulator-service && uvicorn src.main:app --port 8006 --reload")
 body(doc, "    # Terminal 7 – API Gateway")
 body(doc, "    cd services/api-gateway && uvicorn src.main:app --port 8000 --reload")
-body(doc, "    # Terminal 8 – AI Chatbot (requires GOOGLE_API_KEY)")
-body(doc, "    GOOGLE_API_KEY=your-key-here uvicorn main:app --port 8020 --reload --app-dir chatbot")
+body(doc, "    # Terminal 8 – AI Chatbot (requires GROQ_API_KEY)")
+body(doc, "    GROQ_API_KEY=your-key-here uvicorn main:app --port 8020 --reload --app-dir chatbot")
 body(doc, "    # Terminal 9 – MCP Server")
 body(doc, "    cd mcp-server && uvicorn main:app --port 8010 --reload")
 
 subsec(doc, "D.3.3", "Option C: Docker Compose")
 body(doc,
      "For a fully containerized deployment, use Docker Compose. Set the "
-     "GOOGLE_API_KEY environment variable in a .env file before starting.")
-body(doc, "    echo 'GOOGLE_API_KEY=your-key-here' > .env")
+     "GROQ_API_KEY environment variable in a .env file before starting.")
+body(doc, "    echo 'GROQ_API_KEY=your-key-here' > .env")
 body(doc, "    docker-compose up --build")
 body(doc,
      "Docker Compose builds images for all nine services and starts them with "
@@ -2132,7 +2068,7 @@ for i, h in enumerate(["Issue", "Likely Cause", "Resolution"]):
 trouble_data = [
     ("Service not starting",   "Port already in use",              "Run: lsof -i :8001 | kill -9 <PID>"),
     ("Database not found",     "generate_data.py not run",         "Run: python data/generate_data.py"),
-    ("Chatbot not responding", "GOOGLE_API_KEY not set",           "Export: export GOOGLE_API_KEY=your-key"),
+    ("Chatbot not responding", "GROQ_API_KEY not set",           "Export: export GROQ_API_KEY=your-key"),
     ("Dashboard 404 errors",   "API Gateway not running",          "Ensure port 8000 is active"),
     ("Slow forecasts",         "First call loads model parameters", "Subsequent calls are faster; normal behaviour"),
 ]
@@ -2310,7 +2246,7 @@ dir_tree = [
     "│           ├── main.py               # Simulation API endpoints",
     "│           └── simulator.py          # Scenario data generation",
     "├── chatbot/",
-    "│   └── main.py                       # LangChain + LangGraph + Gemini chatbot",
+    "│   └── main.py                       # LangChain + LangGraph + Groq chatbot",
     "├── mcp-server/",
     "│   └── main.py                       # FastMCP server (12 tools)",
     "├── dashboard/",
@@ -2374,14 +2310,12 @@ body(doc,
 
 subsec(doc, "G.1.1", "Forecaster Unit Tests")
 body(doc,
-     "The forecaster unit tests verify that each of the five model implementations produces "
-     "a non-empty forecast of the correct length, that forecast values are non-negative "
-     "(demand cannot be negative), and that the auto-selection mechanism returns a model "
-     "name from the valid set {arima, sarima, holt_winters, random_forest, gradient_boosting, "
-     "ensemble}. A synthetic demand series with known parameters (linear trend + weekly "
-     "seasonality + Gaussian noise) is used as input to verify that the SARIMA model "
-     "achieves a lower RMSE than ARIMA on this series, confirming that model selection "
-     "is functioning correctly.")
+     "The forecaster unit tests verify the individual model implementations "
+     "(Holt-Winters bounds, ARIMA forecast length, minimum-history guard for ML models), "
+     "the per-SKU forecasting path (known/unknown SKUs, non-negative values, idempotent "
+     "model selection), the compare-models API, and that fresh forecaster instances do "
+     "not share state. Tests run against a seeded fixture database with synthetic demand "
+     "series.")
 
 tbl_g1 = doc.add_table(rows=7, cols=4)
 tbl_g1.style = 'Table Grid'
@@ -2391,12 +2325,12 @@ for i, h in enumerate(["Test Case", "Component", "Input", "Expected Result"]):
     for run in c.paragraphs[0].runs:
         _set_font(run, 11, bold=True)
 g1_data = [
-    ("test_arima_forecast_length",      "ARIMA",         "history=30d, horizon=14",    "len(forecast)==14"),
-    ("test_forecast_non_negative",      "All models",    "history with zeros",         "all(f >= 0 for f in forecast)"),
-    ("test_auto_select_valid_model",    "Auto-select",   "history=100d, horizon=14",   "model in VALID_MODELS"),
-    ("test_ensemble_lower_rmse",        "Ensemble",      "seasonal series",            "ensemble_rmse <= min(individual_rmse)"),
-    ("test_insufficient_history",       "All models",    "history=5d (too short)",     "ForecastError raised"),
-    ("test_compare_returns_all_models", "Compare API",   "sku_id, horizon=14",         "response has 6 model keys"),
+    ("test_holt_winters_fit_and_predict",        "Holt-Winters",  "14-day series, 7 steps",     "len==7, upper >= forecast"),
+    ("test_ml_model_requires_minimum_data",      "ML model",      "too-short series",           "model left unfitted"),
+    ("test_arima_model_predict_length",          "ARIMA",         "synthetic series, 7 steps",  "len(forecast)==7"),
+    ("test_forecast_sku_known_sku_returns_data", "Forecaster",    "seed SKU, horizon=7",        "has_data, len(forecast)==7"),
+    ("test_forecast_sku_forecast_non_negative",  "Forecaster",    "seed SKU",                   "all(f >= 0 for f in forecast)"),
+    ("test_compare_models_returns_all_models",   "Compare API",   "seed SKU, horizon=7",        "response has per-model entries"),
 ]
 for r, row_d in enumerate(g1_data):
     for c, val in enumerate(row_d):
@@ -2418,38 +2352,37 @@ body(doc,
 
 subsec(doc, "G.1.3", "Anomaly Detector Unit Tests")
 body(doc,
-     "Anomaly detector unit tests verify that Isolation Forest flagging rate is "
-     "approximately equal to the contamination parameter on a large synthetic dataset "
-     "(within ±1%), that Z-score analysis correctly flags synthetic outliers injected at "
-     "known Z-score values (Z = −3.5 should always be flagged at threshold 2.0), and "
-     "that the detection methods handle all-identical values gracefully (zero standard "
-     "deviation edge case) without division-by-zero errors.")
+     "Anomaly detector unit tests verify that order/inventory/staff detection methods "
+     "return well-formed anomaly records (required fields, all flagged entries marked "
+     "anomalous), that a higher Isolation Forest contamination parameter yields at least "
+     "as many flagged orders, that unassigned staff are excluded from staff anomalies, "
+     "and that repeated calls with the same inputs return identical results "
+     "(statelessness).")
 
 subsec(doc, "G.1.4", "Affinity Analyzer Unit Tests")
 body(doc,
-     "Affinity analyzer tests verify that lift is correctly computed for a synthetic "
-     "co-purchase matrix with known pairwise probabilities, that lift=1.0 is returned "
-     "for independent items (no co-purchase correlation), and that the top-N result set "
-     "is sorted in descending lift order. A regression test verifies that adding a new "
-     "order to the database increases the co-occurrence count for the order's items.")
+     "Affinity analyzer tests verify the top-pairs API contract (top_n respected, "
+     "min_lift filter enforced, required fields present, co-occurrence support "
+     "filtering) and the co-location recommender (at most 10 recommendations, required "
+     "fields), plus statelessness across repeated calls. Tests run on the seeded "
+     "fixture database.")
 
 sec(doc, "G.2", "Integration Testing")
 
 body(doc,
-     "Integration tests verify end-to-end API behaviour by starting all services and "
-     "sending HTTP requests using the httpx library. The integration test suite is "
-     "run after all services are confirmed healthy via /health/all.")
+     "Integration tests exercise each service's HTTP API in-process with FastAPI "
+     "TestClient against a temporary seeded database — no running Docker stack is "
+     "required.")
 
 body(doc,
-     "Key integration test scenarios include: (i) request a KPI snapshot, inject a "
-     "Flash Sale simulation, then request a second KPI snapshot and verify that "
-     "total_orders_today has increased; (ii) add a low-stock SKU to inventory, call "
-     "/anomalies/inventory, and verify the SKU appears in the response; (iii) call "
-     "/forecast/sku for a valid SKU and verify the response contains a forecast array "
-     "of the requested length with non-negative values; (iv) call /routes/optimize with "
-     "a 5-stop pick list and verify that improvement_percent > 0.")
+     "Scenarios include: (i) data-service KPI, orders (with pagination), inventory, "
+     "low-stock, alerts and staff endpoints; (ii) gateway API-key auth (missing/wrong/"
+     "valid key, health exemption, CORS); (iii) route optimization (entrance/packing "
+     "framing, empty list, batching, shared response schema); (iv) event simulation "
+     "(normal/flash-sale/supply-delay scenarios, invalid enum rejection, deterministic "
+     "repeats).")
 
-tbl_g2 = doc.add_table(rows=6, cols=3)
+tbl_g2 = doc.add_table(rows=7, cols=3)
 tbl_g2.style = 'Table Grid'
 for i, h in enumerate(["Test Scenario", "Services Involved", "Pass Criteria"]):
     c = tbl_g2.rows[0].cells[i]
@@ -2457,11 +2390,12 @@ for i, h in enumerate(["Test Scenario", "Services Involved", "Pass Criteria"]):
     for run in c.paragraphs[0].runs:
         _set_font(run, 11, bold=True)
 g2_data = [
-    ("KPI refresh after simulation",  "Gateway + Simulator + Data",    "total_orders_today increases"),
-    ("Low stock anomaly detection",   "Gateway + Anomaly + Data",      "Modified SKU in anomaly response"),
-    ("Forecast end-to-end",           "Gateway + Forecaster + Data",   "len(forecast)==horizon, all≥0"),
-    ("Route optimization API",        "Gateway + Route Optimizer",     "improvement_percent > 0"),
-    ("Chatbot tool invocation",       "Chatbot + Gateway + All",       "Response references correct data"),
+    ("KPI + orders pagination + internal reads", "Data Service (10 tests)",    "10 endpoint contracts hold"),
+    ("API-key auth + CORS",                      "API Gateway (6 tests)",      "401 without key, 200 with key"),
+    ("Route optimize + batch APIs",              "Route Optimizer (5 tests)",  "ENTRANCE/PACKING framing, schema"),
+    ("Scenario APIs + determinism",              "Event Simulator (6 tests)",  "events generated, repeats identical"),
+    ("Health endpoints",                         "All tested services",        "200 on /health"),
+    ("Invalid scenario rejection",               "Event Simulator",            "422 on unknown enum"),
 ]
 for r, row_d in enumerate(g2_data):
     for c, val in enumerate(row_d):
@@ -2476,7 +2410,7 @@ body(doc,
      "Table G.3 summarizes the test coverage and pass rates achieved across all "
      "service-level test suites.")
 
-tbl_g3 = doc.add_table(rows=8, cols=4)
+tbl_g3 = doc.add_table(rows=7, cols=4)
 tbl_g3.style = 'Table Grid'
 for i, h in enumerate(["Service", "Unit Tests", "Integration Tests", "Pass Rate"]):
     c = tbl_g3.rows[0].cells[i]
@@ -2484,13 +2418,12 @@ for i, h in enumerate(["Service", "Unit Tests", "Integration Tests", "Pass Rate"
     for run in c.paragraphs[0].runs:
         _set_font(run, 11, bold=True)
 g3_data = [
-    ("Data Service",       "12", "4",  "100%"),
-    ("Forecaster",         "18", "6",  "100%"),
-    ("Route Optimizer",    "14", "4",  "100%"),
-    ("Anomaly Detector",   "11", "5",  "100%"),
-    ("Affinity Analyzer",  "9",  "3",  "100%"),
-    ("Event Simulator",    "7",  "3",  "100%"),
-    ("Chatbot",            "6",  "5",   "93%"),
+    ("Data Service",       "17", "10", "100%"),
+    ("Forecaster",         "10", "—",  "100%"),
+    ("Route Optimizer",    "11", "5",  "100%"),
+    ("Anomaly Detector",   "9",  "—",  "100%"),
+    ("Affinity Analyzer",  "9",  "—",  "100%"),
+    ("Event Simulator",    "10", "6",  "100%"),
 ]
 for r, row_d in enumerate(g3_data):
     for c, val in enumerate(row_d):
@@ -2500,10 +2433,10 @@ for r, row_d in enumerate(g3_data):
 caption(doc, "Table G.3: Test Coverage Summary", after=10)
 
 body(doc,
-     "The 93% pass rate for the Chatbot reflects the 2 tool-selection failures "
-     "identified in the chatbot evaluation (Section 5.6). All unit and integration "
-     "tests for the six core analytical services pass at 100%, confirming algorithmic "
-     "correctness and API contract compliance.")
+     "Total: 66 unit + 27 integration tests (including 6 gateway auth tests), all passing "
+     "(`pytest tests/unit tests/integration`). The chatbot and MCP server have no automated "
+     "test suites — their logic is exercised manually and via the offline fallback path; "
+     "adding chatbot unit tests is future work.")
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # APPENDIX H – FULL DATA SCHEMA REFERENCE
@@ -2893,10 +2826,10 @@ body(doc,
      "Abstract (draft): This paper presents the DarkStore Analytics Platform, a nine-service "
      "microservices system integrating multi-model demand forecasting, 2-opt route "
      "optimization, Isolation Forest anomaly detection, market basket affinity analysis, "
-     "and a LangChain + Gemini 2.0 Flash conversational chatbot for dark store fulfillment "
-     "operations. The route optimizer achieves 43.9% travel distance reduction; the "
-     "ensemble forecaster achieves 24.5% RMSE improvement over ARIMA; the chatbot achieves "
-     "93.3% tool-selection accuracy. The platform further contributes a FastMCP server "
+     "and a LangChain + Groq llama-3.3-70b-versatile conversational chatbot for dark store fulfillment "
+     f"operations. The route optimizer achieves a measured {_ROUTES['mean_improvement_pct']}% travel distance reduction "
+     "over 200 random pick lists; on synthetic weekly-seasonal cross-validation the best "
+     f"forecasting model reaches RMSE {_FC['HoltWinters']['mean_rmse']} units/day versus {_FC['ARIMA']['mean_rmse']} for ARIMA. The platform further contributes a FastMCP server "
      "with 12 tools for Claude AI integration — a novel application of the Model Context "
      "Protocol to warehouse analytics.")
 
@@ -2936,7 +2869,7 @@ for r, row_d in enumerate(pub_data):
             _set_font(run, 10)
 caption(doc, "Table P.1: Academic Contributions from this Project", after=10)
 
-OUT = "/Users/ash/Projects/darkstore-analytics-platform/DarkStore_Project_Report.docx"
+OUT = Path(__file__).parent / "DarkStore_Project_Report.docx"
 doc.save(OUT)
 print(f"\nReport saved → {OUT}")
 

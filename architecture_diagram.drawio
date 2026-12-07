@@ -20,7 +20,7 @@
         <mxCell id="web" value="Web Dashboard&#xa;(React 19)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="220" y="85" width="130" height="45" as="geometry" />
         </mxCell>
-        <mxCell id="chatbot" value="AI Chatbot&#xa;(LangGraph + Gemini)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="1">
+        <mxCell id="chatbot" value="AI Chatbot&#xa;(LangGraph + Groq)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="370" y="85" width="160" height="45" as="geometry" />
         </mxCell>
         <mxCell id="mcp" value="Claude Desktop&#xa;(MCP Server)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="1">

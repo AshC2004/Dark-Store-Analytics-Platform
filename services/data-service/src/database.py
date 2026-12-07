@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
 
-DB_PATH = Path(__file__).parent.parent.parent.parent / "data" / "dark_store.db"
+DB_PATH = Path(os.environ.get("DB_PATH", Path(__file__).parent.parent.parent.parent / "data" / "dark_store.db"))
 
 
 class Database:
@@ -56,11 +56,6 @@ class DataProcessor:
 
         return self
 
-    @staticmethod
-    def _jitter(value: float, pct: float = 0.03) -> float:
-        """Apply small random perturbation for live-feel data. Bounded to ±pct."""
-        import random
-        return value * (1 + random.uniform(-pct, pct))
 
     def get_summary_kpis(self) -> dict:
         now = datetime.now()
@@ -92,19 +87,18 @@ class DataProcessor:
             (self.alerts_df['status'] == 'Open') & (self.alerts_df['severity'] == 'Critical')
         ])
 
-        # Apply minor jitter for live-feel polling (numbers change between requests)
         return {
-            'total_orders_today': int(self._jitter(total_orders_today)),
+            'total_orders_today': int(total_orders_today),
             'total_orders_all': total_orders_all,
-            'on_time_rate': round(min(100, max(0, self._jitter(on_time_rate, 0.01))), 1),
-            'backlog': int(self._jitter(backlog, 0.05)),
-            'avg_fulfillment_minutes': round(self._jitter(avg_fulfillment, 0.02), 1),
+            'on_time_rate': round(min(100, max(0, on_time_rate)), 1),
+            'backlog': int(backlog),
+            'avg_fulfillment_minutes': round(avg_fulfillment, 1),
             'total_revenue': round(total_revenue, 2),
-            'revenue_today': round(self._jitter(revenue_today, 0.02), 2),
+            'revenue_today': round(revenue_today, 2),
             'low_stock_count': low_stock_count,
             'total_skus': total_skus,
             'stock_health_rate': round(stock_health_rate, 1),
-            'active_alerts': max(0, active_alerts + (1 if __import__('random').random() > 0.7 else 0)),
+            'active_alerts': active_alerts,
             'critical_alerts': critical_alerts
         }
 

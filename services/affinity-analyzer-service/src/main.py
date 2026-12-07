@@ -1,5 +1,5 @@
 """FastAPI application for affinity-analyzer-service."""
-from fastapi import FastAPI, Query
+from fastapi import Depends, FastAPI, Query
 from contextlib import asynccontextmanager
 
 from .analyzer import get_analyzer
@@ -12,11 +12,14 @@ async def lifespan(app: FastAPI):
     yield
 
 
+from shared.internal_auth import verify_internal_key
+
 app = FastAPI(
     title="DarkStore Affinity Analyzer Service",
     description="Product affinity analysis service for co-purchase patterns",
     version="1.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
+    dependencies=[Depends(verify_internal_key)]
 )
 
 
