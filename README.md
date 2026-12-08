@@ -1,5 +1,7 @@
 # DarkStore Analytics Platform
 
+[![tests](https://github.com/AshC2004/Dark-Store-Analytics-Platform/actions/workflows/tests.yml/badge.svg)](https://github.com/AshC2004/Dark-Store-Analytics-Platform/actions/workflows/tests.yml)
+
 > An AI-powered, microservices-based analytics platform for **dark store** (dark warehouse) operations — featuring demand forecasting, route optimization, anomaly detection, product-affinity analysis, event simulation, an LLM chatbot, and an MCP server for Claude integration.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
